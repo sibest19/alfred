@@ -16,7 +16,7 @@
     "imapflow": "2.12.2",
     "mailparser": "3.15.1",
     "pino": "10.4.0",
-    "postgres": "4.1.1",
+    "postgres": "4.2.0",
     "tsdav": "2.5.2"
   },
   "devDependencies": {
