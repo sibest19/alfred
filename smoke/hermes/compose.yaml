@@ -52,6 +52,9 @@ services:
       PGPASSWORD: trial-api-db-password
       PGDATABASE: assistant
       API_SCOPED_TOKENS: '{"hermes":{"token":"trial-archive-only-0123456789","scopes":["archive.read"]}}'
+      ARCHIVE_MEDIA_DIR: /media
+    volumes:
+      - ./media:/media:ro
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]

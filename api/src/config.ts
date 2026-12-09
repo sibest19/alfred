@@ -19,6 +19,8 @@ export const config = {
   httpPort: port,
   // Named bearer credentials, each with its scopes; required, the API has no other credential.
   apiScopedTokens: process.env.API_SCOPED_TOKENS ?? '',
+  // Optional read-only mount of the ingest media volume, at its mount root.
+  mediaDir: process.env.ARCHIVE_MEDIA_DIR ?? '',
   // Dates without an offset are read, and all dates shown, in this zone.
   timezone: process.env.TZ || 'UTC',
   // iCloud Mail (IMAP) and Calendar (CalDAV): the Apple ID and an app-specific password; empty disables both.

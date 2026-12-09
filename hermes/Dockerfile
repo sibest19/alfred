@@ -25,6 +25,8 @@ old = "        with self._transaction_lock:\n            self._sync_back_transac
 assert source.count(old) == 1, "FileSyncManager.sync_back changed upstream: review this patch"
 path.write_text(source.replace(old, "        return  # alfred: nothing comes back from a remote terminal backend\n"))
 PY
+# Alfred's own plugin (README.md, Alfred's plugin): off until `hermes plugins enable alfred`
+COPY plugin/ /opt/hermes/plugins/alfred/
 WORKDIR /opt/hermes
 ENV HOME=/opt/data
 ENTRYPOINT ["/opt/hermes/.venv/bin/python", "-m", "hermes_cli.main"]

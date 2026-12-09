@@ -1,5 +1,8 @@
 // Read-only queries over the WhatsApp archive.
 import { sql } from '@alfred/db';
+import { archiveFile } from './archive-file.js';
+import { attachmentInfo, attachmentVision, extractAttachment, unavailable } from './attachments.js';
+import { config } from './config.js';
 import { and, like, intParam, oneOf, param, timeBound, tsQuery, tz, HttpError, type Fragment, type Query } from './http.js';
 
 const MESSAGE_KINDS = ['text', 'image', 'video', 'audio', 'document', 'sticker', 'other'] as const;
@@ -61,6 +64,24 @@ export async function context(id: string, q: Query) {
     SELECT ${messageColumns} FROM messages_view v WHERE ${visible} AND (v.sent_at, v.id) > (${at}, ${id}::bigint)
     ORDER BY v.sent_at, v.id LIMIT ${after}`;
   return { chat: message.chat, messages: [...earlier.reverse(), { ...message, target: true }, ...later] };
+}
+
+/** Read one file already downloaded by the ingester. Never fetches it from WhatsApp. */
+export async function readArchiveAttachment(id: string, q: Query) {
+  if (!/^[1-9]\d{0,15}$/.test(id) || Number(id) > Number.MAX_SAFE_INTEGER) throw new HttpError(400, 'invalid message id');
+  const vision = attachmentVision(param(q, 'vision'));
+  const [media] = await sql<{ status: string | null; path: string | null; file_name: string | null; mimetype: string | null }[]>`
+    SELECT md.status, md.path, md.file_name, md.mimetype FROM messages m
+    LEFT JOIN media md ON m.id = md.message_id WHERE m.id = ${id}::bigint`;
+  const info = attachmentInfo({ kind: 'whatsapp', id }, media?.file_name, media?.mimetype);
+  if (!media) return unavailable(info, 'message_not_found');
+  if (!media.status) return unavailable(info, 'no_attachment');
+  if (media.status !== 'done' || !media.path) {
+    const reasons: Record<string, string> = { pending: 'media_pending', expired: 'media_expired', skipped: 'media_skipped', failed: 'media_download_failed' };
+    return unavailable(info, reasons[media.status] ?? 'media_missing');
+  }
+  const file = await archiveFile(config.mediaDir, media.path);
+  return 'reason' in file ? unavailable(info, file.reason) : extractAttachment(info, file.bytes, vision);
 }
 
 export async function stats(q: Query) {

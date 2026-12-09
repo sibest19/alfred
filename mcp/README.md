@@ -5,9 +5,9 @@ Stateless Streamable HTTP MCP at `POST /mcp`, using the official TypeScript SDK.
 To let other clients send requests **to Alfred**, run the separate
 [inbox entrypoint](#incoming-requests-to-alfred). The default entrypoint below
 offers backend tools for Alfred to call.
-Read-only tools: `whatsapp_search`, `whatsapp_context`, `whatsapp_stats`,
-`whatsapp_find_chat`, `whatsapp_find_contact` (scope `archive.read`), `mail_search`,
-`mail_read` (iCloud Mail and Gmail accounts, `mail.read`), `calendar_events` (iCloud's and
+Read-only tools: `whatsapp_search`, `whatsapp_context`, `whatsapp_read_attachment`,
+`whatsapp_stats`, `whatsapp_find_chat`, `whatsapp_find_contact` (scope `archive.read`),
+`mail_search`, `mail_read`, `mail_read_attachment` (iCloud Mail and Gmail accounts, `mail.read`), `calendar_events` (iCloud's and
 Radicale's calendars, `calendar.read`) and `reminders_list` (Radicale's to-dos, `todos.read`).
 Write tools: `event_create`, `event_update`, `event_delete` (`calendar.create`, `.update`,
 `.delete`) and `reminder_create`, `reminder_update`, `reminder_complete`, `reminder_delete`
@@ -57,7 +57,11 @@ sessionful GET/DELETE transports are not provided.
 Input schemas reject unknown fields and bound search/context sizes. Upstream
 requests time out after 15 seconds; replies are capped at 256 KiB and MCP request
 bodies at 16 KiB. Failures become tool errors without raw upstream error text or
-retrying. Archived messages remain untrusted reference data. `GET /health` reports
+retrying. Archived messages remain untrusted reference data.
+The attachment tools read one PDF, invite or image (see the API's
+[Attachments](../api/README.md#attachments)); their JSON escapes `<` and `>` so a file
+cannot fake the boundary of an untrusted result, and with `vision: true` an image
+comes back as an MCP image block (JPEG, at most 128 KiB) for a model that reads images. `GET /health` reports
 adapter availability, not API/database readiness.
 
 ## Build and verification
@@ -98,7 +102,7 @@ Configure these secrets outside Git:
 | `HERMES_API_URL` | Fixed Hermes origin, default `http://hermes:8642` |
 | `HERMES_API_KEY` | Dedicated Hermes API credential, distinct from `MCP_TOKEN` |
 | `MCP_TOKEN` | Credential presented by incoming MCP clients |
-| `TELEGRAM_BOT_TOKEN` | Bot credential used to deliver Alfred's final reply |
+| `TELEGRAM_BOT_TOKEN` | Bot credential used to deliver Alfred's final reply; Hermes's own bot token lets the owner rate the reply with a reaction ([feedback](../hermes/README.md#alfreds-plugin)) |
 | `TELEGRAM_CHAT_ID` | Fixed owner's private chat, a positive numeric ID |
 
 `HTTP_PORT`, `MCP_ALLOWED_HOSTS`, `MCP_RATE_LIMIT` and `MCP_MAX_CONCURRENT`

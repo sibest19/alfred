@@ -17,7 +17,7 @@ from tools.mcp_tool_lifecycle import shutdown_mcp_servers
 from tools.registry import registry
 
 expected = {
-    "whatsapp_search", "whatsapp_context", "whatsapp_stats",
+    "whatsapp_search", "whatsapp_context", "whatsapp_read_attachment", "whatsapp_stats",
     "whatsapp_find_chat", "whatsapp_find_contact",
 }
 assert os.geteuid() == 10000
@@ -74,6 +74,9 @@ try:
     assert context["messages"][1]["target"] is True
     stats = call("whatsapp_stats", {"sender": "me", "group_by": "day"})
     assert stats["total"] == 1
+    ticket = call("whatsapp_read_attachment", {"id": 1004})
+    assert ticket["status"] == "readable" and "Departure 17:42" in ticket["text"], ticket
+    assert call("whatsapp_read_attachment", {"id": 1001})["reason"] == "no_attachment"
 
     invalid = decoded(registry.dispatch(names["whatsapp_search"], {"limit": 101}))
     assert invalid.get("error"), invalid
@@ -97,7 +100,7 @@ try:
     from agent.conversation_loop import run_conversation
 
     real_model = os.environ.get("TRIAL_REAL_MODEL") == "1"
-    scenarios = ("REAL",) if real_model else ("LOOKUP", "DENY", "RECOVER")
+    scenarios = ("REAL",) if real_model else ("LOOKUP", "DENY", "RECOVER", "ATTACHMENT")
     for scenario in scenarios:
         agent = AIAgent(
             provider="custom", api_mode="chat_completions",

@@ -5,12 +5,12 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { pino } from 'pino';
 import { sql } from '@alfred/db';
-import { chats, contacts, context, messages, stats } from './archive.js';
+import { chats, contacts, context, messages, readArchiveAttachment, stats } from './archive.js';
 import { createAuthorizer, type Scope } from './auth.js';
 import { createEvent, deleteEvent, listEvents, updateEvent } from './calendar.js';
 import { config } from './config.js';
 import { HttpError, readJson, tz, type Query } from './http.js';
-import { readMail, searchMail } from './mail.js';
+import { readMail, readMailAttachment, searchMail } from './mail.js';
 import { createTodo, deleteTodo, doneTodo, listTodos, updateTodo } from './todos.js';
 
 const log = pino({ level: config.logLevel });
@@ -27,11 +27,13 @@ type Handler = (req: IncomingMessage, q: Query, id: string) => Promise<unknown>;
 const routes: [string, RegExp, Scope, Handler][] = [
   ['GET', /^\/messages$/, 'archive.read', (_r, q) => messages(q)],
   ['GET', /^\/messages\/(\d+)\/context$/, 'archive.read', (_r, q, id) => context(id, q)],
+  ['GET', /^\/messages\/(\d+)\/attachment$/, 'archive.read', (_r, q, id) => readArchiveAttachment(id, q)],
   ['GET', /^\/stats$/, 'archive.read', (_r, q) => stats(q)],
   ['GET', /^\/chats$/, 'archive.read', (_r, q) => chats(q)],
   ['GET', /^\/contacts$/, 'archive.read', (_r, q) => contacts(q)],
   ['GET', /^\/mail$/, 'mail.read', (_r, q) => searchMail(q)],
   ['GET', /^\/mail\/read$/, 'mail.read', (_r, q) => readMail(q)],
+  ['GET', /^\/mail\/attachment$/, 'mail.read', (_r, q) => readMailAttachment(q)],
   ['GET', /^\/calendar\/events$/, 'calendar.read', (_r, q) => listEvents(q)],
   ['POST', /^\/calendar\/events$/, 'calendar.create', async (r) => createEvent(await readJson(r))],
   ['PATCH', /^\/calendar\/events\/([0-9a-f]{8})$/, 'calendar.update', async (r, _q, id) => updateEvent(id, await readJson(r))],

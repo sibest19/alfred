@@ -2,7 +2,7 @@
 # Smoke test of the built images against a fresh Postgres:
 # - ingest applies the migrations and gets a pairing QR from WhatsApp: the handshake a Baileys or
 #   WhatsApp change breaks first (a QR means WhatsApp accepted the client and its version)
-# - the API, with its own api_access login and scoped credentials only, answers reads, and its write routes reach
+# - the API, with its own api_access login and scoped credentials only, answers reads (attachments from a read-only mount), and its write routes reach
 #   their handlers (iCloud and Radicale: not configured); the routes of the retired n8n agent are gone
 # Images: INGEST_IMAGE and API_IMAGE (default alfred-ingest:smoke, alfred-api:smoke).
 set -euo pipefail
@@ -78,6 +78,27 @@ api GET /stats
 api GET '/stats?group_by=day'
 api GET /chats
 api GET '/contacts?q=rossi'
+# Attachments: the API reads files from the read-only media mount and extracts them locally (Poppler, Tesseract, Pillow)
+dc exec -T postgres psql -v ON_ERROR_STOP=1 -U assistant -d assistant -q <<'SQL'
+INSERT INTO chats (jid, kind, name) VALUES ('smoke@s.whatsapp.net', 'user', 'Smoke');
+INSERT INTO messages (id, msg_id, chat_jid, from_me, sent_at, type, source, raw) VALUES
+  (900001, 'smoke-ticket', 'smoke@s.whatsapp.net', false, now(), 'documentMessage', 'live', '{}'),
+  (900002, 'smoke-gate', 'smoke@s.whatsapp.net', false, now(), 'imageMessage', 'live', '{}'),
+  (900003, 'smoke-expired', 'smoke@s.whatsapp.net', false, now(), 'imageMessage', 'live', '{}');
+INSERT INTO media (message_id, kind, mimetype, file_name, status, path) VALUES
+  (900001, 'document', 'application/pdf', 'ticket.pdf', 'done', 'ticket.pdf'),
+  (900002, 'image', 'image/png', NULL, 'done', 'gate.png'),
+  (900003, 'image', 'image/jpeg', NULL, 'expired', NULL);
+SQL
+attachment() {
+  local id=$1 pattern=$2 out
+  out=$(curl -s -H 'Authorization: Bearer smoke-reader-0123456789' "http://127.0.0.1:18081/messages/$id/attachment")
+  grep -q -- "$pattern" <<<"$out" || { echo "FAIL: attachment $id: $out"; exit 1; }
+  echo "ok: attachment $id"
+}
+attachment 900001 'Departure 17:42'
+attachment 900002 'Gate opens 09:26'
+attachment 900003 '"reason":"media_expired"'
 # Permission checks use real HTTP routes, before any handler can read or modify data.
 expect_status() {
   local expected=$1 method=$2 path=$3 token=$4 code
@@ -93,7 +114,7 @@ for token in wrong-token-0123456789 smoke-token-0123456789; do
   expect_status 401 GET /messages "$token"
   expect_status 401 POST /openrouter/v1/chat/completions "$token"
 done
-for path in /mail /mail/read /calendar/events /todos; do
+for path in /mail /mail/read '/mail/attachment?id=INBOX:1&part=2' /calendar/events /todos; do
   expect_status 403 GET "$path" smoke-reader-0123456789
 done
 for path in /calendar/events /todos /todos/01234567/done; do
@@ -125,7 +146,7 @@ expect_503() {
   [[ $code == 503 ]] || { echo "FAIL: $method $path -> $code (expected 503)"; exit 1; }
   echo "ok: $method $path -> 503 (not configured)"
 }
-for path in '/mail?q=smoke' '/mail/read?ids=INBOX:1' /calendar/events /todos; do
+for path in '/mail?q=smoke' '/mail/read?ids=INBOX:1' '/mail/attachment?id=INBOX:1&part=2' /calendar/events /todos; do
   expect_503 GET "$path"
 done
 expect_503 POST /calendar/events '{"title":"Smoke","start":"2027-01-04 10:00"}'
@@ -152,7 +173,7 @@ async function rpc(method, params = {}, credential = token) {
 const init = await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'smoke', version: '1' } });
 assert.equal(init.result.protocolVersion, '2025-06-18');
 const list = await rpc('tools/list');
-assert.equal(list.result.tools.length, 16);
+assert.equal(list.result.tools.length, 18);
 for (const [name, args] of [
   ['whatsapp_search', { sender: 'me' }], ['whatsapp_stats', {}],
   ['whatsapp_find_chat', {}], ['whatsapp_find_contact', { q: 'smoke' }],
@@ -163,6 +184,12 @@ for (const [name, args] of [
 const missing = await rpc('tools/call', { name: 'whatsapp_context', arguments: { id: 999999 } });
 assert.equal(missing.result.isError, true);
 assert.match(missing.result.content[0].text, /HTTP 404/);
+const ticket = await rpc('tools/call', { name: 'whatsapp_read_attachment', arguments: { id: 900001 } });
+assert.ok(!ticket.result.isError, JSON.stringify(ticket));
+assert.match(ticket.result.content[0].text, /Departure 17:42/);
+const gate = await rpc('tools/call', { name: 'whatsapp_read_attachment', arguments: { id: 900002, vision: true } });
+assert.deepEqual(gate.result.content.map((c) => c.type), ['text', 'image']);
+assert.equal(gate.result.content[1].mimeType, 'image/jpeg');
 // The smoke credential has only archive.read: mail, calendar and reminders stop at the API with advice naming the scope
 for (const [name, scope, args] of [['mail_search', 'mail.read', {}], ['calendar_events', 'calendar.read', {}],
   ['reminders_list', 'todos.read', {}], ['reminder_create', 'todos.manage', { title: 'smoke' }]]) {
@@ -176,6 +203,6 @@ await rpc('tools/list', {}, process.env.ALFRED_API_TOKEN);
 assert.equal(process.getuid(), 1000);
 assert.equal(process.env.PGPASSWORD, undefined);
 await assert.rejects(lookup('postgres'));
-console.log('ok: MCP handshake, archive tools, denied calls, non-root and separate DB network');
+console.log('ok: MCP handshake, archive and attachment tools, denied calls, non-root and separate DB network');
 JS
 echo 'smoke test passed'

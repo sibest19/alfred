@@ -12,6 +12,7 @@ mcp_servers:
       include:
         - whatsapp_search
         - whatsapp_context
+        - whatsapp_read_attachment
         - whatsapp_stats
         - whatsapp_find_chat
         - whatsapp_find_contact
