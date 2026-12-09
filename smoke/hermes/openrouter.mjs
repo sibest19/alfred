@@ -23,8 +23,8 @@ createServer(async (req, res) => {
     }
     const body = JSON.parse(raw);
     const names = (body.tools ?? []).map(t => t.function?.name);
-    assert.equal(names.length, 5);
-    assert.ok(names.every(n => /^mcp__whatsapp__whatsapp_(search|context|stats|find_chat|find_contact)$/.test(n)));
+    assert.equal(names.length, 6);
+    assert.ok(names.every(n => /^mcp__whatsapp__whatsapp_(search|context|read_attachment|stats|find_chat|find_contact)$/.test(n)));
     assert.ok(!raw.includes('trial-mcp-client-0123456789'));
     // Conservative text-token reservation at the enforced provider price ceilings.
     const reservation = Buffer.byteLength(raw) / 1e6 + 2048 * 3 / 1e6;

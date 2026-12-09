@@ -43,12 +43,13 @@ conversation loop, using its pinned Python 3.14 environment through bundled uv,
 offline and without dependency sync. The local endpoint scripts tool choices and
 checks returned fixture data before producing its final response; it does not
 evaluate a real model's reasoning. The optional tool-search bridge is explicitly
-off so the model receives the five tools directly, with no native tools added.
+off so the model receives the six tools directly, with no native tools added.
 
 The agent scenarios verify lookup plus conversation context, refusal of an
-unavailable calendar-write tool, and recovery from invalid search arguments.
-They use eight local model-endpoint requests (3 + 2 + 3) and zero external model
-calls. MCP result envelopes remain marked as untrusted data by Hermes.
+unavailable calendar-write tool, recovery from invalid search arguments, and a
+departure time read from a synthetic PDF ticket (`media/`, mounted read-only in
+the API) that exists nowhere else. They use ten local model-endpoint requests
+(3 + 2 + 3 + 2) and zero external model calls. MCP result envelopes remain marked as untrusted data by Hermes.
 
 ## Verified on 2026-11-11
 

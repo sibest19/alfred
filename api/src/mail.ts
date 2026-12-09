@@ -2,8 +2,9 @@
 // (EXAMINE), so reading never marks a message as seen. One connection per request: a few calls an hour don't need
 // a pool, and a connection the server dropped while idle can't hang a request.
 // Each answer carries `text`, the same as lines for a prompt, so an agent's tool can pass on that alone.
-import { ImapFlow, type FetchMessageObject, type MessageAddressObject, type SearchObject } from 'imapflow';
+import { ImapFlow, type FetchMessageObject, type MessageAddressObject, type MessageStructureObject, type SearchObject } from 'imapflow';
 import { simpleParser, type AddressObject } from 'mailparser';
+import { attachmentInfo, attachmentVision, extractAttachment, MAX_ATTACHMENT_BYTES, unavailable } from './attachments.js';
 import { dayAfter, wall, weekday, when } from './clock.js';
 import { config } from './config.js';
 import { HttpError, intParam, param, type Query } from './http.js';
@@ -89,6 +90,28 @@ async function withMailbox<T>(a: Account, mailbox: string | undefined, fn: (clie
   });
 }
 
+async function inGmailMessages(
+  a: Account, ids: string[], read: (client: ImapFlow, mailbox: string, uids: number[], wanted: string[]) => Promise<(string | undefined)[]>,
+) {
+  await withClient(a, async (client) => {
+    // All Mail omits Spam and Trash. If All Mail is hidden, look in every selectable mailbox.
+    const boxes = (await client.list()).filter((m) => !m.flags.has('\\Noselect'));
+    const all = boxes.find((m) => m.specialUse === '\\All');
+    const order = all ? [all, ...boxes.filter((m) => m.specialUse === '\\Junk' || m.specialUse === '\\Trash')] : boxes;
+    let left = ids;
+    for (const box of order) {
+      if (!left.length) break;
+      await inMailbox(client, box.path, async () => {
+        const uids: number[] = [];
+        for (const emailId of left) uids.push(...((await client.search({ emailId }, { uid: true })) || []));
+        if (!uids.length) return;
+        const found = await read(client, box.path, uids, left);
+        left = left.filter((id) => !found.includes(id));
+      });
+    }
+  });
+}
+
 // Hide My Email relays a sender as news_at_example_com_abc123def456_xyz789@icloud.com: shown as news@example.com
 const RELAY = /^(.+?)_at_(.+)_[a-z0-9]+_[a-z0-9]+@(icloud\.com|privaterelay\.appleid\.com)$/i;
 const unrelay = (addr: string) => addr.replace(RELAY, (_m, user: string, domain: string) => `${user}@${domain.replace(/_/g, '.')}`);
@@ -150,7 +173,33 @@ export async function searchMail(q: Query) {
   });
 }
 
-/** GET /mail/read?ids=INBOX:4521,personal#1781234567890123456: messages in full (text, recipients, attachment names). */
+const PART = /^[1-9]\d{0,3}(?:\.[1-9]\d{0,3}){0,15}$/;
+const MAX_REFS = 24;
+
+function* attachmentNodes(node?: MessageStructureObject, part = '1'): Generator<{ part: string; node: MessageStructureObject }> {
+  if (!node) return;
+  if (node.type.startsWith('multipart/')) {
+    for (const child of node.childNodes ?? []) yield* attachmentNodes(child, child.part);
+    return;
+  }
+  // An encapsulated message is itself a part. Its internal numbers can overlap this part.
+  const body = ['text/plain', 'text/html', 'text/x-amp-html'].includes(node.type);
+  if (PART.test(part) && (!body || node.disposition === 'attachment' || filename(node))) yield { part, node };
+}
+
+const filename = (node: MessageStructureObject) => node.dispositionParameters?.filename ?? node.parameters?.name;
+
+function attachmentRefs(id: string, structure?: MessageStructureObject) {
+  const attachment_refs = [];
+  for (const { part, node } of attachmentNodes(structure)) {
+    if (attachment_refs.length === MAX_REFS) return { attachment_refs, attachment_refs_complete: false };
+    const info = attachmentInfo({ kind: 'mail', id, part }, filename(node), node.type);
+    attachment_refs.push({ part, name: info.name, media_type: info.media_type, inline: node.disposition === 'inline' });
+  }
+  return { attachment_refs, attachment_refs_complete: Boolean(structure) };
+}
+
+/** GET /mail/read?ids=INBOX:4521,personal#1781234567890123456: messages in full (text, recipients, attachment names and part references). */
 export async function readMail(q: Query) {
   const ids = (param(q, 'ids') ?? '').split(',').map((s) => s.trim()).filter(Boolean);
   if (!ids.length) throw new HttpError(400, 'ids: one or more ids from GET /mail, like INBOX:4521');
@@ -168,14 +217,18 @@ export async function readMail(q: Query) {
     groups.set(key, g);
   }
   const mails: Record<string, unknown>[] = [];
-  const fetchInto = async (client: ImapFlow, acct: Account, mailbox: string, uids: number[]) => {
-    const got = await client.fetchAll(uids, { uid: true, emailId: acct.gmail, internalDate: true, flags: true, source: { maxLength: MAX_SOURCE } }, { uid: true });
+  const fetchInto = async (client: ImapFlow, acct: Account, mailbox: string, uids: number[], wanted?: string[]) => {
+    const got = (await client.fetchAll(uids, {
+      uid: true, emailId: acct.gmail, internalDate: true, flags: true, bodyStructure: true, source: { maxLength: MAX_SOURCE },
+    }, { uid: true })).filter((m) => !wanted || (m.emailId && wanted.includes(m.emailId)));
     for (const m of got) {
       const p = await simpleParser(m.source ?? Buffer.alloc(0));
+      const id = mailId(acct, mailbox, m);
       mails.push({
-        id: mailId(acct, mailbox, m), date: time(p.date ?? m.internalDate), from: parsedAddress(p.from), to: parsedAddress(p.to),
+        id, date: time(p.date ?? m.internalDate), from: parsedAddress(p.from), to: parsedAddress(p.to),
         cc: parsedAddress(p.cc), subject: p.subject ?? '', unread: !m.flags?.has('\\Seen'),
         body: clip((p.text ?? '').replace(/\n{3,}/g, '\n\n').trim(), MAX_BODY),
+        ...attachmentRefs(id, m.bodyStructure),
         attachments: p.attachments.filter((a) => a.contentDisposition !== 'inline').map((a) => a.filename ?? a.contentType),
       });
     }
@@ -187,31 +240,76 @@ export async function readMail(q: Query) {
       await withMailbox(acct, g.mailbox, (client, mailbox) => fetchInto(client, acct, mailbox, g.uids));
       continue;
     }
-    await withClient(acct, async (client) => {
-      // All Mail first, then Spam and Trash, which it leaves out; without All Mail shown over IMAP, every mailbox
-      const boxes = (await client.list()).filter((m) => !m.flags.has('\\Noselect'));
-      const all = boxes.find((m) => m.specialUse === '\\All');
-      const order = all ? [all, ...boxes.filter((m) => m.specialUse === '\\Junk' || m.specialUse === '\\Trash')] : boxes;
-      let left = g.gmailIds;
-      for (const box of order) {
-        if (!left.length) break;
-        await inMailbox(client, box.path, async () => {
-          const uids: number[] = [];
-          for (const emailId of left) uids.push(...((await client.search({ emailId }, { uid: true })) || []));
-          if (!uids.length) return;
-          const found = await fetchInto(client, acct, box.path, uids);
-          left = left.filter((id) => !found.includes(id));
-        });
-      }
-    });
+    await inGmailMessages(acct, g.gmailIds, (client, mailbox, uids, wanted) => fetchInto(client, acct, mailbox, uids, wanted));
   }
   const missing = ids.filter((id) => !mails.some((m) => m.id === id));
   const text = [
     ...mails.map((m: any) => [
       `[${m.id}] ${m.date}`, `From: ${m.from}`, `To: ${m.to}`, ...(m.cc ? [`Cc: ${m.cc}`] : []), `Subject: ${m.subject}`,
-      ...(m.attachments.length ? [`Attachments: ${m.attachments.join(', ')}`] : []), '', m.body,
+      ...(m.attachment_refs.length ? [`Attachment parts: ${m.attachment_refs.map(
+        (a: { part: string; name?: string; media_type?: string }) => `[${a.part}] ${a.name ?? a.media_type ?? 'attachment'}`,
+      ).join(', ')}`] : m.attachments.length ? [`Attachments: ${m.attachments.join(', ')}`] : []), '', m.body,
     ].join('\n')),
     ...(missing.length ? [`Not found (deleted or moved?): ${missing.join(', ')}`] : []),
   ].join('\n\n---\n\n');
   return { mails, missing, text };
+}
+
+/** Download just the selected leaf from a mailbox opened read-only, then extract it locally. */
+export async function readMailAttachment(q: Query) {
+  const id = param(q, 'id') ?? '';
+  const part = param(q, 'part') ?? '';
+  const vision = attachmentVision(param(q, 'vision'));
+  const parsed = splitMailId(id);
+  if (!parsed || id.length > 220 || /[,\p{Cc}]/u.test(id) || ('uid' in parsed && (parsed.uid < 1 || parsed.uid > 0xffffffff))) {
+    throw new HttpError(400, 'id must be a message id returned by the mail search');
+  }
+  if (!PART.test(part)) throw new HttpError(400, 'part must be a numeric MIME part from mail_read');
+  const acct = account(parsed.name);
+  const source = { kind: 'mail' as const, id, part };
+  type ReadResult = { info: ReturnType<typeof attachmentInfo>; bytes: Buffer } | ReturnType<typeof unavailable>;
+  const state: { result: ReadResult } = { result: unavailable(attachmentInfo(source), 'message_not_found') };
+  const read = async (client: ImapFlow, _box: string, uids: number[]) => {
+    const found = await client.fetchAll(uids, { uid: true, emailId: acct.gmail, bodyStructure: true }, { uid: true });
+    const row = 'gmailId' in parsed ? found.find((m) => m.emailId === parsed.gmailId) : found.find((m) => m.uid === parsed.uid);
+    if (!row) return [];
+    const selected = [...attachmentNodes(row.bodyStructure)].find((entry) => entry.part === part);
+    if (!selected) {
+      state.result = unavailable(attachmentInfo(source), row.bodyStructure ? 'part_not_found' : 'mime_structure_unavailable');
+      return [row.emailId];
+    }
+    const info = attachmentInfo(source, filename(selected.node), selected.node.type);
+    // BODYSTRUCTURE size is transfer-encoded. The decoded stream has its own independent cap.
+    if ((selected.node.size ?? 0) > MAX_ATTACHMENT_BYTES * 2) {
+      state.result = unavailable(info, 'attachment_size_limit');
+      return [row.emailId];
+    }
+    try {
+      const { content } = await client.download(String(row.uid), part, {
+        uid: true, maxBytes: MAX_ATTACHMENT_BYTES + 1, decodeText: false,
+      });
+      if (!content) {
+        state.result = unavailable(info, 'part_not_found');
+        return [row.emailId];
+      }
+      const chunks: Buffer[] = [];
+      let size = 0;
+      for await (const chunk of content) {
+        size += chunk.length;
+        if (size > MAX_ATTACHMENT_BYTES) {
+          state.result = unavailable(info, 'attachment_size_limit');
+          return [row.emailId];
+        }
+        chunks.push(chunk);
+      }
+      state.result = { info, bytes: Buffer.concat(chunks, size) };
+    } catch {
+      state.result = unavailable(info, 'mail_part_unavailable');
+    }
+    return [row.emailId];
+  };
+  if ('uid' in parsed) await withMailbox(acct, parsed.mailbox, (client, box) => read(client, box, [parsed.uid]));
+  else await inGmailMessages(acct, [parsed.gmailId], read);
+  const { result } = state;
+  return 'status' in result ? result : extractAttachment(result.info, result.bytes, vision);
 }

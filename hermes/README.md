@@ -9,6 +9,56 @@ checks the built image offline.
 Its tools are the [MCP adapter](../mcp/README.md) and, when configured, the [sandbox](../sandbox/README.md). Its
 memory is a self-hosted [Honcho](../honcho/README.md).
 
+## Alfred's plugin
+
+The image carries Alfred's own Hermes plugin, [`plugin/`](plugin), off until enabled. It does two things.
+
+**Preparing the next step.** It adds [`guidance.md`](plugin/guidance.md) to the system prompt of every new session, after memory: gather the context the
+tools can reach, read the attachments that matter, check facts that change, keep published, inferred and confirmed
+apart, and end with a concrete next step, without acting beyond what the owner asked and approved. A second section,
+[`rules.md`](plugin/rules.md), holds the rules that hold for any installation: verify before stating, no secrets,
+public-only web searches with their sources, follow-up checks and their `[SILENT]` answer, and confirmation before
+anything is sent or shared. The persona (`SOUL.md`), the configuration and the approvals stay as they are; keep in
+`SOUL.md` who the owner is, their accounts and calendars, the language and style, and what this installation allows,
+and leave out what these sections already say. To enable it, list it in `config.yaml` and restart
+Hermes; this also works with a `config.yaml` mounted read-only, which Hermes then leaves as it is:
+
+```yaml
+plugins:
+  enabled: [alfred]
+```
+
+With a writable `config.yaml`, `hermes plugins enable alfred` adds the same entry.
+
+Sessions already open keep their prompt; new ones get the guidance (`/new` in Telegram starts one).
+`hermes plugins disable alfred` turns it off.
+
+**Feedback on Telegram.** In the owner's private chat, a 👍 or 👎 reaction on one of Alfred's messages (a reply, a
+scheduled job's result, a message from the [inbox](../mcp/README.md#incoming-requests-to-alfred)) records a vote for that
+message, and Alfred answers under it with a short confirmation. A text reply to that confirmation is saved as the
+vote's comment and never reaches the agent; Alfred marks it with 👌. Another reaction changes the vote, removing it
+clears the vote and keeps the comment, and other emoji are ignored. Setting 👍 as Telegram's quick reaction (Settings,
+Stickers and Emoji) makes it a double tap; 👎 is a long press. It uses Hermes's supported hooks only: reactions reach the
+plugin after the gateway's authorization of the sender, and groups are ignored.
+
+Votes and comments stay out of the conversation, the session history and Honcho, so a single vote never becomes a
+preference by itself. They are kept in `plugin-data/alfred/feedback.sqlite3` in Hermes's data volume (saved with its
+backup), each with the chat and message id, the time, and whether the message is in Hermes's index of recent replies;
+the text of the reply is not copied. To read and delete them:
+
+```sh
+docker compose exec hermes hermes alfred-feedback            # latest 50; --limit N, --json
+docker compose exec hermes hermes alfred-feedback --clear    # deletes every vote and comment
+```
+
+Reactions to the inbox's messages arrive only when the inbox sends with Hermes's own bot token. Telegram sends a bot
+reaction updates in private chats; check after enabling that a 👍 gets its confirmation.
+
+[`check.sh`](check.sh) checks that the plugin stays off until enabled, that once enabled the guidance and the persona
+are both in the prompt, and runs [`plugin_test.py`](plugin_test.py): votes, changes, removals and comments through
+Hermes's own plugin loader, Telegram reaction normalizer and CLI with a stand-in bot, comments kept after a restart, and
+other messages passed on to the agent.
+
 ## Model on a ChatGPT plan
 
 Instead of a pay-per-token API key, the model can run on a ChatGPT plan through Hermes's `openai-codex` provider. The

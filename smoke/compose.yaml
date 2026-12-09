@@ -38,12 +38,16 @@ services:
       PGDATABASE: assistant
       # A retired variable left in a deployment: run.sh checks that its token is refused
       API_TOKEN: smoke-token-0123456789
+      ARCHIVE_MEDIA_DIR: /media
       API_SCOPED_TOKENS: >-
         {"hermes":{"token":"smoke-reader-0123456789","scopes":["archive.read"]},
         "writer":{"token":"smoke-writer-0123456789","scopes":["archive.read","mail.read","calendar.read",
         "calendar.create","calendar.update","calendar.delete","todos.read","todos.manage"]}}
     ports:
       - 127.0.0.1:18081:8080
+    # Synthetic attachments in place of the ingester's media volume, read-only as in a deployment
+    volumes:
+      - ./hermes/media:/media:ro
     networks:
       - default
       - mcp-api

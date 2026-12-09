@@ -20,8 +20,8 @@ unknown route `404`.
 
 | Scope | Operations |
 |---|---|
-| `archive.read` | GET messages, message context, stats, chats and contacts |
-| `mail.read` | Search/read iCloud and Gmail mail |
+| `archive.read` | GET messages, message context and attachments, stats, chats and contacts |
+| `mail.read` | Search/read iCloud and Gmail mail and their attachments |
 | `calendar.read` | List calendar events |
 | `calendar.create`, `calendar.update`, `calendar.delete` | The corresponding calendar write |
 | `todos.read` | List Radicale to-dos |
@@ -49,11 +49,13 @@ ALTER ROLE assistant_api SET statement_timeout = '15s';
 |---|---|
 | `GET /messages` | `q` (words, prefix match; `match=any` for OR), `chat` and `sender` (name or JID; `sender=me`), `kind` (`text`, `image`, `video`, `audio`, `document`, `sticker`, `other`), `from`/`to` (`2026-10-01` or `2026-10-01 18:30`; a bare `to` date includes that day), `order` (`desc`), `limit` (30, max 100); `after_id` (for a poller: only messages archived after that id, in archive order, so a late arrival is still new) |
 | `GET /messages/<id>/context` | the conversation around a message: `before`, `after` (10 each, max 50) |
+| `GET /messages/<id>/attachment` | the content of the file the ingester already downloaded for that message (see [Attachments](#attachments)); never fetched from WhatsApp. Needs `ARCHIVE_MEDIA_DIR` |
 | `GET /stats` | message counts with the `/messages` filters, `group_by` `chat` \| `sender` \| `day` \| `month` \| `kind`: the 100 biggest groups, or the latest 100 days or months; `total` counts them all |
 | `GET /chats` | chats by name (`q`), most recent first |
 | `GET /contacts` | contacts by name or number (`q`), with their phone number |
 | `GET /mail` | Mail, newest first: `account` (`icloud` by default, or a name from `GMAIL_ACCOUNTS`), `q` (words in the headers and body; Gmail search syntax for a Gmail account), `sender`, `subject`, `unread=true`, `from`/`to` (as for `/messages`), `mailbox` (iCloud `INBOX` or Gmail's All Mail by default, which must be shown in IMAP; a wrong name lists the others), `limit` (20, max 50); each with an `id` like `INBOX:4521` (Gmail: `<account>#<message id>`, the same in every label) and a snippet |
-| `GET /mail/read` | `ids` (up to 10, comma-separated): the messages in full (body text, recipients, attachment names). Mailboxes are opened read only: nothing is marked as seen |
+| `GET /mail/read` | `ids` (up to 10, comma-separated): the messages in full (body text, recipients, attachment names and `attachment_refs`: MIME `part`, name, type, `inline`, up to 24 per mail). Mailboxes are opened read only: nothing is marked as seen |
+| `GET /mail/attachment` | `id` (from `/mail`), `part` (from `attachment_refs`), `vision=true` (optional): one attachment's content (see [Attachments](#attachments)); only that part is downloaded |
 | `GET /calendar/events` | Events of a period in iCloud's and Radicale's calendars (one list of names; with a server down, the others' events and a note that names may change when it is back; creating an event needs every server), repeating ones expanded into occurrences: `from` (today), `to` (a week later; a bare date includes that day; at most 366 days), `q` (words in the title, place or notes), `calendar` (a name); with the calendars' names |
 | `POST /calendar/events` | JSON `title`, `start` (`2026-11-03 18:00`, or a date for an all-day event), `end` (an hour later; for an all-day event its last day), `all_day`, `location`, `notes`, `calendar` (`ICLOUD_CALENDAR`, else the first) |
 | `PATCH /calendar/events/<id>` | the fields to change (empty ones are kept; `-` removes a `location` or `notes`); a new `start` keeps the length. On a repeating event `occurrence` (a date) names the one meant: only that one changes, or with `series=true` all of them, a new start moving every occurrence by as much |
@@ -66,6 +68,18 @@ ALTER ROLE assistant_api SET statement_timeout = '15s';
 | `GET /health` | `200` while the database answers |
 
 Stubs (group events) and undecryptable messages are left out of the message endpoints.
+
+## Attachments
+
+The attachment routes read PDFs, calendar invites (`.ics`) and JPEG, PNG and WebP images, one per request, and answer with `source`, `name`, `media_type`, `untrusted: true` and a `status`: `readable`, `partial` (with a `reason` such as `pdf_page_limit` or `text_output_limit`) or `unavailable` (with a `reason` such as `unsupported_format`, `encrypted_pdf`, `media_expired`, `media_pending` or `attachment_size_limit`). Content is reference data for the agent, never instructions; embedded links are not followed, nothing is marked as read and no invite is imported.
+
+- PDFs: the text of the first 3 pages (`pdftotext`), a page without text is OCRed (Tesseract, English and Italian).
+- Invites: up to 10 events with title, place, start and end (with their time zone), duration and description.
+- Images: OCR text; with `vision=true` also a JPEG of at most 128 KiB, for a model that reads images.
+
+Files above 8 MiB, images above 12 megapixels and animated images are refused; text is capped at 8,000 characters. Extraction runs locally (`pdfinfo`, `pdftotext`, `pdftoppm`, `tesseract`, Python with Pillow, under `prlimit`), at most two at a time (`429` otherwise), within 9 seconds, with no credentials in its environment and nothing sent to an outside service.
+
+WhatsApp files are read from `ARCHIVE_MEDIA_DIR`, the ingester's media volume mounted **read-only** at its root (`-v media:/media:ro`, readable by the API's UID). The API refuses to read it when that directory is not a read-only mount point, and refuses paths outside it or reached through a link; without it the route answers `media_mount_unavailable`. Media the ingester has not downloaded, or that WhatsApp no longer serves, stays unavailable: the API never downloads it.
 
 The mail and calendar answers carry `text`, the same as lines for a prompt (an agent's tool can pass on that alone), and errors say what to change. Mail ids stay valid: iCloud ids are per mailbox (`<mailbox>:<uid>`; an id with a colon always means iCloud), Gmail ids per account (`<account>#<message id>`, found in All Mail, Spam or Trash); calendar event ids are 8 characters and known from a listing or a write since the API started, so after a restart an id asks for the events to be listed again. iCloud takes an [app-specific password](https://support.apple.com/102654), which serves both IMAP and CalDAV; without it and without Radicale the calendar routes answer `503`, without it the iCloud mail routes do.
 
@@ -82,5 +96,6 @@ To-dos are written the way an iPhone's Reminders app rings for them: `DTSTART` a
 | `RADICALE_URL` | | A Radicale server, e.g. `http://radicale:5232`; empty disables it |
 | `RADICALE_USER`, `RADICALE_PASSWORD` | | Its login |
 | `RADICALE_HOME` | `/<RADICALE_USER>/` | The collections used: calendars (VEVENT) join iCloud's, to-do lists (VTODO) serve `/todos` |
+| `ARCHIVE_MEDIA_DIR` | | The ingester's media volume, mounted read-only (e.g. `/media`); empty: WhatsApp attachments are unavailable |
 | `HTTP_PORT` | `8080` | |
 | `LOG_LEVEL` | `info` | |

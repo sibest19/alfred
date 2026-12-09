@@ -90,3 +90,31 @@ cron = _resolve_cron_enabled_toolsets({}, {"mcp_servers": {"alfred": {"url": "ht
                                            "platform_toolsets": {"cron": ["alfred"]}})
 assert cron == ["alfred"], cron
 print("ok: scheduled jobs")'
+# Alfred's plugin (plugin/): bundled but off until enabled; once enabled its guidance joins every new session's
+# system prompt, and the persona stays the one in SOUL.md.
+run -e HERMES_HOME=/opt/data --entrypoint /bin/sh "$image" -c '
+set -e
+printf "Persona check line.\n" > /opt/data/SOUL.md
+/opt/hermes/.venv/bin/python - <<PY
+from run_agent import AIAgent
+from agent.system_prompt import build_system_prompt
+def prompt():
+    return build_system_prompt(AIAgent(base_url="http://127.0.0.1:9/v1", api_key="x", provider="custom", model="m",
+                                       quiet_mode=True, enabled_toolsets=[]))
+p = prompt()
+assert "Persona check line." in p
+assert "Opening hours are not availability" not in p
+PY
+/opt/hermes/.venv/bin/python -m hermes_cli.main plugins enable alfred >/dev/null
+/opt/hermes/.venv/bin/python - <<PY
+from run_agent import AIAgent
+from agent.system_prompt import build_system_prompt
+p = build_system_prompt(AIAgent(base_url="http://127.0.0.1:9/v1", api_key="x", provider="custom", model="m",
+                                quiet_mode=True, enabled_toolsets=[]))
+assert "Persona check line." in p and "Opening hours are not availability" in p and "answer exactly [SILENT]" in p, p[-1500:]
+print("ok: alfred plugin")
+PY'
+# Feedback on Telegram (plugin/feedback.py): Hermes's own loader, reaction normalizer and CLI, with a stand-in bot
+run -e HERMES_HOME=/opt/data -v "$(cd "$(dirname "$0")" && pwd)/plugin_test.py:/check/plugin_test.py:ro" \
+  --entrypoint /opt/hermes/.venv/bin/python "$image" /check/plugin_test.py
+echo "ok: alfred feedback"

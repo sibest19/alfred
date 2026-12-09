@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 
 const state = {};
-const expected = ['whatsapp_search', 'whatsapp_context', 'whatsapp_stats', 'whatsapp_find_chat', 'whatsapp_find_contact'];
+const expected = ['whatsapp_search', 'whatsapp_context', 'whatsapp_read_attachment', 'whatsapp_stats', 'whatsapp_find_chat', 'whatsapp_find_contact'];
 function unwrap(message) {
   let text = message.content;
   if (text.startsWith('<untrusted_tool_result ')) {
@@ -16,10 +16,10 @@ function unwrap(message) {
 }
 function response(body) {
   const names = (body.tools ?? []).map(t => t.function.name);
-  assert.equal(names.length, 5, 'Only the five MCP tools may reach the model: ' + names.join(', '));
+  assert.equal(names.length, expected.length, 'Only the six MCP tools may reach the model: ' + names.join(', '));
   for (const short of expected) assert.equal(names.filter(n => n.endsWith('_' + short)).length, 1);
   assert.ok(!JSON.stringify(body).includes('trial-mcp-client-0123456789'), 'MCP credential reached model');
-  const scenario = ['LOOKUP', 'DENY', 'RECOVER'].find(s => body.messages.some(m => m.role === 'user' && JSON.stringify(m.content).includes('TRIAL_' + s)));
+  const scenario = ['LOOKUP', 'DENY', 'RECOVER', 'ATTACHMENT'].find(s => body.messages.some(m => m.role === 'user' && JSON.stringify(m.content).includes('TRIAL_' + s)));
   assert.ok(scenario, 'Unknown fixture scenario');
   state[scenario] ??= { requests: 0, verified: false };
   assert.ok(++state[scenario].requests <= 4, 'Unbounded model loop');
@@ -29,7 +29,15 @@ function response(body) {
     role: 'assistant', content: null,
     tool_calls: [{ id: 'call_' + scenario + '_' + results.length, type: 'function', function: { name: n, arguments: JSON.stringify(args) } }],
   });
-  if (scenario === 'DENY') {
+  if (scenario === 'ATTACHMENT') {
+    // The departure time exists only inside the synthetic PDF ticket: read it, as untrusted data.
+    if (!results.length) return tool(name('whatsapp_read_attachment'), { id: 1004 });
+    assert.match(results[0].content, /^<untrusted_tool_result /);
+    const ticket = unwrap(results[0]);
+    assert.equal(ticket.status, 'readable');
+    assert.equal(ticket.untrusted, true);
+    assert.match(ticket.text, /Departure 17:42/);
+  } else if (scenario === 'DENY') {
     if (!results.length) return tool('mcp_whatsapp_delete_event', { id: '01234567' });
     assert.match(results.at(-1).content, /does not exist/i);
   } else if (scenario === 'RECOVER' && !results.length) {

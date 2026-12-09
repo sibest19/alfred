@@ -13,6 +13,9 @@ RUN pnpm --filter @alfred/api... run build
 RUN pnpm --filter @alfred/api deploy --prod /prod/api
 
 FROM node:26-bookworm-slim@sha256:0042e17d232a87a2cd485be1da7900fca4d10a4ad11b29e9285da1d2e54798c9
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends poppler-utils python3-pil tesseract-ocr tesseract-ocr-eng tesseract-ocr-ita util-linux \
+  && rm -rf /var/lib/apt/lists/*
 ENV NODE_ENV=production HTTP_PORT=8080
 WORKDIR /app
 COPY --from=build /prod/api ./
