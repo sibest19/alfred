@@ -16,12 +16,15 @@ The image carries Alfred's own Hermes plugin, [`plugin/`](plugin), off until ena
 **Preparing the next step.** It adds [`guidance.md`](plugin/guidance.md) to the system prompt of every new session, after memory: gather the context the
 tools can reach, read the attachments that matter, check facts that change, keep published, inferred and confirmed
 apart, and end with a concrete next step, without acting beyond what the owner asked and approved. The persona
-(`SOUL.md`), the configuration and the approvals stay as they are. To enable it on an existing installation:
+(`SOUL.md`), the configuration and the approvals stay as they are. To enable it, list it in `config.yaml` and restart
+Hermes; this also works with a `config.yaml` mounted read-only, which Hermes then leaves as it is:
 
-```sh
-docker compose exec hermes hermes plugins enable alfred   # adds alfred to plugins.enabled in config.yaml
-docker compose restart hermes
+```yaml
+plugins:
+  enabled: [alfred]
 ```
+
+With a writable `config.yaml`, `hermes plugins enable alfred` adds the same entry.
 
 Sessions already open keep their prompt; new ones get the guidance (`/new` in Telegram starts one).
 `hermes plugins disable alfred` turns it off.
