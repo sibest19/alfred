@@ -17,7 +17,7 @@ if (relay) {
   };
 }
 await import(relay ? './openrouter.mjs' : './model.mjs');
-const names = ['search', 'context', 'stats', 'find_chat', 'find_contact']
+const names = ['search', 'context', 'read_attachment', 'stats', 'find_chat', 'find_contact']
   .map(name => (relay ? 'mcp__whatsapp__' : 'mcp__🍝__') + 'whatsapp_' + name);
 const bytes = Buffer.from(JSON.stringify({ model: 'fixture-model',
   messages: [{ role: 'user', content }], tools: names.map(name => ({ type: 'function', function: { name } })) }));
