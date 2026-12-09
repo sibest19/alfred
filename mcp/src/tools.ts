@@ -149,7 +149,7 @@ export function createArchiveTools(config: Pick<Config, 'apiUrl' | 'apiToken' | 
       annotations,
     }, (args) => read('/contacts', args));
     server.registerTool('mail_search', {
-      description: 'Search one of the owner\'s mail accounts (iCloud by default, or a Gmail account), newest first; returns ids and snippets. Read the full text with mail_read before relying on a mail. Nothing is marked as read.',
+      description: 'Search one of the owner\'s mail accounts (iCloud by default, or a Gmail account), newest first; returns ids and snippets. When you do not know which account holds a mail, search each one. Read the full text with mail_read before relying on a mail. Nothing is marked as read.',
       inputSchema: z.strictObject({
         account: z.string().regex(/^[a-z0-9-]{1,32}$/).optional().describe('icloud (default) or the name of a Gmail account, as your instructions name them.'),
         q: z.string().max(300).optional().describe('Words in the headers and body; Gmail accounts take Gmail search syntax (in:inbox, -category:promotions, has:attachment).'),

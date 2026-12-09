@@ -111,7 +111,7 @@ from run_agent import AIAgent
 from agent.system_prompt import build_system_prompt
 p = build_system_prompt(AIAgent(base_url="http://127.0.0.1:9/v1", api_key="x", provider="custom", model="m",
                                 quiet_mode=True, enabled_toolsets=[]))
-assert "Persona check line." in p and "Opening hours are not availability" in p, p[-1500:]
+assert "Persona check line." in p and "Opening hours are not availability" in p and "answer exactly [SILENT]" in p, p[-1500:]
 print("ok: alfred plugin")
 PY'
 # Feedback on Telegram (plugin/feedback.py): Hermes's own loader, reaction normalizer and CLI, with a stand-in bot

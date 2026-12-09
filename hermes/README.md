@@ -15,8 +15,12 @@ The image carries Alfred's own Hermes plugin, [`plugin/`](plugin), off until ena
 
 **Preparing the next step.** It adds [`guidance.md`](plugin/guidance.md) to the system prompt of every new session, after memory: gather the context the
 tools can reach, read the attachments that matter, check facts that change, keep published, inferred and confirmed
-apart, and end with a concrete next step, without acting beyond what the owner asked and approved. The persona
-(`SOUL.md`), the configuration and the approvals stay as they are. To enable it, list it in `config.yaml` and restart
+apart, and end with a concrete next step, without acting beyond what the owner asked and approved. A second section,
+[`rules.md`](plugin/rules.md), holds the rules that hold for any installation: verify before stating, no secrets,
+public-only web searches with their sources, follow-up checks and their `[SILENT]` answer, and confirmation before
+anything is sent or shared. The persona (`SOUL.md`), the configuration and the approvals stay as they are; keep in
+`SOUL.md` who the owner is, their accounts and calendars, the language and style, and what this installation allows,
+and leave out what these sections already say. To enable it, list it in `config.yaml` and restart
 Hermes; this also works with a `config.yaml` mounted read-only, which Hermes then leaves as it is:
 
 ```yaml

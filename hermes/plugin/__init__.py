@@ -1,6 +1,6 @@
 """Alfred's plugin for Hermes.
 
-- Working instructions (guidance.md) added to every new session's system prompt, after memory; the persona
+- Working instructions (guidance.md, rules.md) added to every new session's system prompt, after memory; the persona
   (SOUL.md) and the configuration stay as they are.
 - Feedback on Telegram: a 👍 or 👎 reaction on one of Alfred's messages in the owner's private chat is recorded
   (feedback.py) and confirmed; a text reply to that confirmation becomes the vote's comment and never reaches the
@@ -22,6 +22,7 @@ from .feedback import FeedbackStore, vote_from
 logger = logging.getLogger(__name__)
 
 GUIDANCE = Path(__file__).with_name("guidance.md").read_text(encoding="utf-8").strip()
+RULES = Path(__file__).with_name("rules.md").read_text(encoding="utf-8").strip()
 
 # What the owner reads in the chat; the only user-facing text of the plugin.
 TEXT = {
@@ -141,6 +142,7 @@ def _cli(args: Any) -> None:
 
 def register(ctx: Any) -> None:
     ctx.register_system_prompt_section("alfred.next-step", GUIDANCE)
+    ctx.register_system_prompt_section("alfred.rules", RULES)
     ctx.register_hook("gateway_platform_event", on_platform_event)
     ctx.register_telegram_handler(telegram_handlers)
     ctx.register_cli_command("alfred-feedback", "Votes and comments given to Alfred's Telegram messages",
