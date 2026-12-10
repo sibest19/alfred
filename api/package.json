@@ -20,7 +20,7 @@
     "tsdav": "2.5.2"
   },
   "devDependencies": {
-    "@types/mailparser": "3.9.0"
+    "@types/mailparser": "3.10.0"
   },
   "files": [
     "dist"
