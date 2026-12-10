@@ -217,8 +217,8 @@ importers:
         version: 2.5.2
     devDependencies:
       '@types/mailparser':
-        specifier: 3.9.0
-        version: 3.9.0
+        specifier: 3.10.0
+        version: 3.10.0
 
   db:
     dependencies:
@@ -525,8 +525,9 @@ packages:
   '@tokenizer/token@0.3.0':
     resolution: {integrity: sha512-OvjF+z51L3ov0OyAU0duzsYuvO01PH7x4t6DJx+guahgTnBHkhJdG7soQeTSFLWN3efnHyibZ4Z8l2EuWwJN3A==}
 
-  '@types/mailparser@3.9.0':
-    resolution: {integrity: sha512-YnhrRiRVDiEAphFvd72hKa1n8y2b9Q3rgSQiONZQyhQz67h5g4MZHNApET3XWXVEFdInWtHqDHKEwnyjxU3QVw==}
+  '@types/mailparser@3.10.0':
+    resolution: {integrity: sha512-9yTvV7Sxg0ymJgXLGw+RJn/s5bndaDrjWPXsnGQWIUEieuuXTa1xkc9v1ZjYyN8LxUZSb96oLMqlJsp9HkIBLQ==}
+    deprecated: This is a stub types definition. mailparser provides its own type definitions, so you do not need this installed.
 
   '@types/node@26.6.11':
     resolution: {integrity: sha512-uUyQ2XLEz+EXh34lmS3GhKrkqn/8FU7KUiKRpk347At2bmnMVWss45yz8b4FG/tUtmV1tV/+TVkITItPROyeeQ==}
@@ -770,10 +771,6 @@ packages:
 
   ical.js@2.2.1:
     resolution: {integrity: sha512-yK/UlPbEs316igb/tjRgbFA8ZV75rCsBJp/hWOatpyaPNlgw0dGDmU+FoicOcwX4xXkeXOkYiOmCqNPFpNPkQg==}
-
-  iconv-lite@0.6.3:
-    resolution: {integrity: sha512-4fCk79wshMdzMp2rH06qWrJE4iolqLhCUH+OiuIgU++RB0+94NlDL81atO7GX55uUKueo0txHNtvEyI6D7WdMw==}
-    engines: {node: '>=0.10.0'}
 
   iconv-lite@0.7.3:
     resolution: {integrity: sha512-IKXpvIzjnC9XTAUbVBcMfGS0EPaIXtW6v+zr+RRp+hqULEpo0owZax6wyRwPOJbWbzjYspQwusTsfVr0ifh4uQ==}
@@ -1234,10 +1231,9 @@ snapshots:
 
   '@tokenizer/token@0.3.0': {}
 
-  '@types/mailparser@3.9.0':
+  '@types/mailparser@3.10.0':
     dependencies:
-      '@types/node': 26.6.11
-      iconv-lite: 0.6.3
+      mailparser: 3.15.2
 
   '@types/node@26.6.11':
     dependencies:
@@ -1421,10 +1417,6 @@ snapshots:
       entities: 7.0.1
 
   ical.js@2.2.1: {}
-
-  iconv-lite@0.6.3:
-    dependencies:
-      safer-buffer: 2.1.2
 
   iconv-lite@0.7.3:
     dependencies:
