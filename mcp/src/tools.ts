@@ -57,7 +57,7 @@ export function createArchiveTools(config: Pick<Config, 'apiUrl' | 'apiToken' | 
             : scope.startsWith('todos')
               ? 'Invalid reminder request. Check the due format (2026-11-13 15:00, not in the past), the repeat rule (FREQ=WEEKLY;BYDAY=MO), the list name, and that a repeating reminder keeps a due time.'
               : scope.startsWith('calendar')
-                ? 'Invalid calendar request. Check the date format (2026-11-13 or 2026-11-13 18:00), that the end is after the start, the calendar name, and for a repeating event the occurrence date.'
+                ? 'Invalid calendar request. Check the date format (2026-11-13 or 2026-11-13 18:00), that the end is after the start, the calendar name, the alerts (at most 3, whole minutes from 0 to 40320), and for a repeating event the occurrence date.'
                 : 'Invalid archive filters. Check date format YYYY-MM-DD, explicit UTC offsets or the API configured TZ, and field ranges.',
           401: 'API authentication failed. The operator must check the scoped API credential; do not retry unchanged.',
           403: 'API permission denied. The operator must grant ' + scope + ' to this adapter credential.',
@@ -186,19 +186,24 @@ export function createArchiveTools(config: Pick<Config, 'apiUrl' | 'apiToken' | 
       all_day: z.boolean().optional(),
       location: z.string().max(500).optional().describe('A place; "-" removes it.'),
       notes: z.string().max(2000).optional().describe('Notes; "-" removes them.'),
+      alerts: z.array(z.number().int().min(0).max(40320)).max(3).optional()
+        .describe('Alerts, in minutes before the start (0 = at the start, 1440 = a day before); they replace the event\'s alerts, [] removes them all. For an all-day event they count from midnight: 900 = 09:00 the day before.'),
     };
     const flag = (v?: boolean) => (v === undefined ? undefined : String(v));
+    const minutes = (v?: number[]) => (v === undefined ? undefined : v.length ? v.join(',') : '-');
+    const alertsNote = ' Alerts may ring on the phones of everyone who sees the calendar: on a calendar shared with family members add them only when the owner asks.';
     server.registerTool('event_create', {
-      description: 'Create a calendar event. Some calendars are shared with family members, who see what is written there.',
+      description: 'Create a calendar event, optionally with alerts (minutes before the start). Some calendars are shared with family members, who see what is written there.' + alertsNote,
       inputSchema: z.strictObject({ ...eventFields, title: z.string().min(1).max(500), start: z.string().max(40).describe('Start: 2026-11-13 18:00, or a bare date for an all-day event.'),
         calendar: z.string().max(200).optional().describe('A calendar name from calendar_events; the default calendar otherwise.') }),
       annotations: writes,
-    }, ({ all_day, ...args }) => call('POST', '/calendar/events', {}, 'calendar.create', { ...args, all_day: flag(all_day) }));
+    }, ({ all_day, alerts, ...args }) => call('POST', '/calendar/events', {}, 'calendar.create', { ...args, all_day: flag(all_day), alerts: minutes(alerts) }));
     server.registerTool('event_update', {
-      description: 'Change a calendar event by its id from calendar_events; only the given fields change, a new start keeps the length. For a repeating event give occurrence (the date of the one meant), and series=true to change every occurrence.',
+      description: 'Change a calendar event by its id from calendar_events; only the given fields change, a new start keeps the length, and without alerts the event keeps its alerts. For a repeating event give occurrence (the date of the one meant), and series=true to change every occurrence.' + alertsNote,
       inputSchema: z.strictObject({ id: itemId, ...eventFields, occurrence: z.string().max(10).optional().describe('2026-11-13'), series: z.boolean().optional() }),
       annotations: writes,
-    }, ({ id, all_day, series, ...args }) => call('PATCH', '/calendar/events/' + id, {}, 'calendar.update', { ...args, all_day: flag(all_day), series: flag(series) }));
+    }, ({ id, all_day, series, alerts, ...args }) => call('PATCH', '/calendar/events/' + id, {}, 'calendar.update',
+      { ...args, all_day: flag(all_day), series: flag(series), alerts: minutes(alerts) }));
     server.registerTool('event_delete', {
       description: 'Delete a calendar event by its id from calendar_events (a repeating one: the whole series, or with occurrence only that date\'s one).',
       inputSchema: z.strictObject({ id: itemId, occurrence: z.string().max(10).optional().describe('2026-11-13') }),

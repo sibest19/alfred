@@ -174,6 +174,9 @@ test('the write tools call fixed paths with their method and a JSON body', async
       { title: 'Dinner', start: '2026-11-13 20:00', all_day: 'false', calendar: 'Family' }],
     ['event_update', { id: '3fa2b9c1', start: '2026-11-14 20:00', occurrence: '2026-11-13', series: true }, 'PATCH', '/calendar/events/3fa2b9c1',
       { start: '2026-11-14 20:00', occurrence: '2026-11-13', series: 'true' }],
+    ['event_create', { title: 'Dentist', start: '2026-11-13 18:00', alerts: [15, 1440] }, 'POST', '/calendar/events',
+      { title: 'Dentist', start: '2026-11-13 18:00', alerts: '15,1440' }],
+    ['event_update', { id: '3fa2b9c1', alerts: [] }, 'PATCH', '/calendar/events/3fa2b9c1', { alerts: '-' }],
     ['event_delete', { id: '3fa2b9c1', occurrence: '2026-11-13' }, 'DELETE', '/calendar/events/3fa2b9c1', undefined],
     ['reminder_create', { title: 'Call the plumber', due: '2026-11-13 15:00', repeat: 'FREQ=WEEKLY;BYDAY=MO' }, 'POST', '/todos',
       { title: 'Call the plumber', due: '2026-11-13 15:00', repeat: 'FREQ=WEEKLY;BYDAY=MO' }],
@@ -190,7 +193,7 @@ test('the write tools call fixed paths with their method and a JSON body', async
     assert.equal(sent.token, 'Bearer ' + apiToken);
     assert.deepEqual(sent.body ? JSON.parse(sent.body) : undefined, body, name);
   }
-  assert.equal(new URL(calls[2].path, 'http://api').searchParams.get('occurrence'), '2026-11-13');
+  assert.equal(new URL(calls.find((c) => c.method === 'DELETE' && c.path.startsWith('/calendar'))!.path, 'http://api').searchParams.get('occurrence'), '2026-11-13');
 });
 
 test('whatsapp_search passes the poller cursor to the API', async () => {
@@ -211,6 +214,8 @@ test('unknown tools, injected URLs, invalid IDs and excessive limits never reach
     ['event_delete', { id: '../todos' }], ['event_update', { id: '3FA2B9C1' }], ['reminder_complete', { id: '0a1b2c3' }],
     ['reminder_delete', {}], ['reminder_create', { due: '2026-11-13' }], ['reminder_create', { title: 'x', repeat: 'FREQ=DAILY\nX' }],
     ['event_create', { title: 'x' }],
+    ['event_create', { title: 'x', start: '2026-11-13 18:00', alerts: [5, 10, 15, 20] }], ['event_update', { id: '3fa2b9c1', alerts: [-1] }],
+    ['event_update', { id: '3fa2b9c1', alerts: [1.5] }], ['event_update', { id: '3fa2b9c1', alerts: [40321] }], ['event_update', { id: '3fa2b9c1', alerts: '15' }],
   ] as [string, Record<string, unknown>][]) {
     const answer = await call(name, args);
     assert.ok(answer.error || answer.result?.isError, name);
