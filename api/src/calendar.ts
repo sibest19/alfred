@@ -14,6 +14,9 @@ const DEFAULT_DAYS = 7;
 const MAX_DAYS = 366;
 const MAX_TEXT = 500;
 const NOTES_IN_LIST = 200;
+// alerts: minutes before the start, up to four weeks, at most three per event
+const MAX_ALERTS = 3;
+const MAX_ALERT_MINUTES = 40_320;
 // occurrences walked per repeating event, from its first one (a daily event from ten years ago is about 3650)
 const MAX_STEPS = 20_000;
 // calendars and the login, kept this long between requests
@@ -115,7 +118,7 @@ async function objectOf(id: string): Promise<{ calendar: DAVCalendar; object: DA
 
 // --- reading ---
 
-function parse(ics: string) {
+export function parse(ics: string) {
   const root = new ICAL.Component(ICAL.parse(ics));
   for (const zone of root.getAllSubcomponents('vtimezone')) ICAL.TimezoneService.register(zone);
   const vevents = root.getAllSubcomponents('vevent');
@@ -129,7 +132,7 @@ function parse(ics: string) {
 type Occurrence = { start: ICAL.Time; end: ICAL.Time; item: ICAL.Event; recurrenceId: ICAL.Time | null };
 
 /** The event's occurrences that overlap [from, to): one for a plain event, each one in the period for a repeating one. */
-function occurrences(event: ICAL.Event, from: Date, to: Date): Occurrence[] {
+export function occurrences(event: ICAL.Event, from: Date, to: Date): Occurrence[] {
   const overlaps = (s: ICAL.Time, e: ICAL.Time) => s.toJSDate() < to && (e.compare(s) > 0 ? e.toJSDate() > from : s.toJSDate() >= from);
   if (!event.isRecurring()) return overlaps(event.startDate, event.endDate) ? [{ start: event.startDate, end: event.endDate, item: event, recurrenceId: null }] : [];
   const found: Occurrence[] = [];
@@ -148,7 +151,26 @@ const str = (v: unknown) => (typeof v === 'string' ? v : v == null ? '' : String
 const oneLine = (v: unknown) => str(v).split(/\s*\n\s*/).filter(Boolean).join(', ').replace(/[ \t]+/g, ' ').trim();
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}…` : s);
 
-function view(id: string, calendar: DAVCalendar, event: ICAL.Event, o: Pick<Occurrence, 'start' | 'end' | 'item'>, notesMax = NOTES_IN_LIST) {
+/** The minutes before the start at which the event's alarms ring (negative: after it); ones at a fixed time or from the end are left out. */
+function alertsOf(vevent: ICAL.Component): number[] {
+  const minutes = new Set<number>();
+  for (const alarm of vevent.getAllSubcomponents('valarm')) {
+    const trigger = alarm.getFirstProperty('trigger');
+    const value = trigger?.getFirstValue();
+    if (value instanceof ICAL.Duration && String(trigger!.getParameter('related') ?? '').toUpperCase() !== 'END') minutes.add(Math.round(-value.toSeconds() / 60) || 0);
+  }
+  return [...minutes].sort((a, b) => a - b);
+}
+
+/** 15 → 15m, 120 → 2h, 1440 → 1d, 0 → at start, -10 → 10m after. */
+function minutesText(m: number): string {
+  if (m === 0) return 'at start';
+  const a = Math.abs(m);
+  const t = a % 1440 === 0 ? `${a / 1440}d` : a % 60 === 0 ? `${a / 60}h` : `${a}m`;
+  return m < 0 ? `${t} after` : t;
+}
+
+export function view(id: string, calendar: DAVCalendar, event: ICAL.Event, o: Pick<Occurrence, 'start' | 'end' | 'item'>, notesMax = NOTES_IN_LIST) {
   const allDay = o.start.isDate;
   const start = o.start.toJSDate();
   // an all-day event ends at the start of the day after its last day
@@ -158,17 +180,18 @@ function view(id: string, calendar: DAVCalendar, event: ICAL.Event, o: Pick<Occu
     id, calendar: calendarName(calendar), title: oneLine(o.item.summary),
     start: allDay ? day(start) : wall(start), end: allDay ? day(end) : wall(end), weekday: weekday(start), all_day: allDay,
     location: oneLine(o.item.location), notes: clip(oneLine(o.item.description), notesMax),
-    repeats: rrule ? rrule.toString() : null,
+    repeats: rrule ? rrule.toString() : null, alerts: alertsOf(o.item.component),
   };
 }
 
 type View = ReturnType<typeof view>;
 
-function line(e: View): string {
+export function line(e: View): string {
   let when: string;
   if (e.all_day) when = e.end === e.start ? `${e.weekday} ${e.start} (all day)` : `${e.weekday} ${e.start} – ${e.end} (all day)`;
   else when = `${e.weekday} ${e.start}–${e.end.slice(0, 10) === e.start.slice(0, 10) ? e.end.slice(11) : e.end}`;
-  return [`[${e.id}] ${when} | ${e.title}`, e.location && `@ ${e.location}`, e.calendar, e.repeats && `repeats ${e.repeats}`, e.notes && `notes: ${e.notes}`]
+  return [`[${e.id}] ${when} | ${e.title}`, e.location && `@ ${e.location}`, e.calendar, e.repeats && `repeats ${e.repeats}`,
+    e.alerts.length > 0 && `alerts ${e.alerts.map(minutesText).join(', ')}`, e.notes && `notes: ${e.notes}`]
     .filter(Boolean).join(' | ');
 }
 
@@ -239,10 +262,24 @@ function icalTime(w: When, allDay: boolean, zone?: ICAL.Timezone): ICAL.Time {
   return zone && zone !== ICAL.Timezone.utcTimezone && zone !== ICAL.Timezone.localTimezone ? t.convertToZone(zone) : t;
 }
 
-type Fields = { title?: string; start?: When; end?: When; allDay?: boolean; location?: string; notes?: string };
+type Fields = { title?: string; start?: When; end?: When; allDay?: boolean; location?: string; notes?: string; alerts?: number[] };
 
-function fields(body: Record<string, unknown>, creating: boolean): Fields {
+/** "15,1440": minutes before the start, at most three, up to four weeks; "-" removes them all (an empty list). */
+function alertMinutes(value: unknown): number[] {
+  const raw = text(value);
+  if (raw === '-') return [];
+  const parts = raw.split(',').map((p) => p.trim());
+  const fix = `alerts: up to ${MAX_ALERTS} whole minutes before the start, from 0 to ${MAX_ALERT_MINUTES} (four weeks), comma-separated like 15,1440; "-" removes them`;
+  if (parts.some((p) => !/^\d{1,6}$/.test(p))) throw new HttpError(400, `${fix}; got "${clip(raw, 40)}"`);
+  const minutes = [...new Set(parts.map(Number))].sort((a, b) => a - b);
+  if (minutes.length > MAX_ALERTS || minutes.some((m) => m > MAX_ALERT_MINUTES)) throw new HttpError(400, `${fix}; got "${clip(raw, 40)}"`);
+  return minutes;
+}
+
+export function fields(body: Record<string, unknown>, creating: boolean): Fields {
   const f: Fields = {};
+  // a direct caller may send alerts as a JSON array: [] removes them, [15, 1440] is "15,1440"
+  if (Array.isArray(body.alerts)) body = { ...body, alerts: body.alerts.length ? body.alerts.map(String).join(',') : '-' };
   const has = (k: string) => body[k] !== undefined && text(body[k]) !== '';
   if (has('title')) f.title = text(body.title);
   else if (creating) throw new HttpError(400, 'title is required');
@@ -255,11 +292,25 @@ function fields(body: Record<string, unknown>, creating: boolean): Fields {
   for (const [key, field] of [['location', 'location'], ['notes', 'notes']] as const) {
     if (has(key)) f[field] = text(body[key]) === '-' ? '' : text(body[key]);
   }
+  if (has('alerts')) f.alerts = alertMinutes(body.alerts);
   return f;
 }
 
+/** Replaces every alarm of a VEVENT, the phone's own ones too, with display alarms the given minutes before its start. */
+function setAlarms(vevent: ICAL.Component, minutes: number[]) {
+  for (const alarm of vevent.getAllSubcomponents('valarm')) vevent.removeSubcomponent(alarm);
+  const title = str(vevent.getFirstPropertyValue('summary')) || 'Reminder';
+  for (const m of minutes) {
+    const alarm = new ICAL.Component('valarm');
+    alarm.addPropertyWithValue('action', 'DISPLAY');
+    alarm.addPropertyWithValue('description', title);
+    alarm.addPropertyWithValue('trigger', ICAL.Duration.fromSeconds(-m * 60));
+    vevent.addSubcomponent(alarm);
+  }
+}
+
 /** Applies the fields to a VEVENT: a new start keeps the duration unless an end is given; a bare date makes it all-day. */
-function apply(event: ICAL.Event, f: Fields) {
+export function apply(event: ICAL.Event, f: Fields) {
   const oldStart = event.startDate;
   const allDay = f.allDay ?? (f.start ? f.start.date !== null : oldStart?.isDate ?? false);
   const zone = oldStart && !oldStart.isDate ? oldStart.zone : undefined;
@@ -287,6 +338,13 @@ function apply(event: ICAL.Event, f: Fields) {
     if (value) event.component.updatePropertyWithValue(name, value);
     else event.component.removeAllProperties(name);
   }
+  const title = str(event.summary) || 'Reminder';
+  if (f.alerts) setAlarms(event.component, f.alerts);
+  else if (f.title !== undefined) {
+    for (const alarm of event.component.getAllSubcomponents('valarm')) {
+      if (alarm.getFirstPropertyValue('action') === 'DISPLAY') alarm.updatePropertyWithValue('description', title);
+    }
+  }
   const now = ICAL.Time.fromJSDate(new Date(), true);
   event.component.updatePropertyWithValue('dtstamp', now);
   event.component.updatePropertyWithValue('last-modified', now);
@@ -307,7 +365,7 @@ function written(id: string, calendar: DAVCalendar, ics: string, verb: string, t
 const truthy = (v: unknown) => ['true', '1', 'yes'].includes(text(v).toLowerCase());
 
 /** The occurrence of a repeating event on a date (a moved one by its new date). */
-function occurrenceOn(event: ICAL.Event, value: string, verb: string): Occurrence & { recurrenceId: ICAL.Time } {
+export function occurrenceOn(event: ICAL.Event, value: string, verb: string): Occurrence & { recurrenceId: ICAL.Time } {
   if (!value) {
     throw new HttpError(400, `"${event.summary}" repeats: give occurrence, the date of the one you mean, and series=true to ${verb} every occurrence`);
   }
@@ -318,8 +376,11 @@ function occurrenceOn(event: ICAL.Event, value: string, verb: string): Occurrenc
   return o as Occurrence & { recurrenceId: ICAL.Time };
 }
 
-/** The VEVENT that overrides one occurrence: the existing one, or a copy of the series' fields for it. */
-function exceptionFor(parsed: NonNullable<ReturnType<typeof parse>>, o: Occurrence & { recurrenceId: ICAL.Time }): ICAL.Component {
+/**
+ * The VEVENT that overrides one occurrence: the existing one, or a copy of the series' fields and of its alarms that count
+ * from the start or end (a phone's snoozes, at a fixed time, stay behind), without the phone's "rang" mark.
+ */
+export function exceptionFor(parsed: NonNullable<ReturnType<typeof parse>>, o: Occurrence & { recurrenceId: ICAL.Time }): ICAL.Component {
   for (const v of parsed.root.getAllSubcomponents('vevent')) {
     const rid = v.getFirstPropertyValue('recurrence-id');
     if (rid instanceof ICAL.Time && rid.compare(o.recurrenceId) === 0) return v;
@@ -327,6 +388,12 @@ function exceptionFor(parsed: NonNullable<ReturnType<typeof parse>>, o: Occurren
   const v = new ICAL.Component('vevent');
   for (const p of parsed.master.getAllProperties()) {
     if (!['rrule', 'rdate', 'exdate', 'dtstart', 'dtend', 'duration'].includes(p.name)) v.addProperty(ICAL.Property.fromString(p.toICALString()));
+  }
+  for (const alarm of parsed.master.getAllSubcomponents('valarm')) {
+    if (!(alarm.getFirstPropertyValue('trigger') instanceof ICAL.Duration)) continue;
+    const copy = ICAL.Component.fromString(alarm.toString());
+    copy.removeAllProperties('acknowledged');
+    v.addSubcomponent(copy);
   }
   const rid = v.addPropertyWithValue('recurrence-id', o.recurrenceId.clone());
   const tzid = o.recurrenceId.zone?.tzid;
@@ -347,7 +414,7 @@ function shifted(t: ICAL.Time, ms: number): ICAL.Time {
 }
 
 /** A change to every occurrence, from the one named: a new start moves the series (and its exceptions) by as much. */
-function changeSeries(parsed: NonNullable<ReturnType<typeof parse>>, o: Occurrence, f: Fields) {
+export function changeSeries(parsed: NonNullable<ReturnType<typeof parse>>, o: Occurrence, f: Fields) {
   const allDay = o.start.isDate;
   if ((f.allDay !== undefined && f.allDay !== allDay) || (f.start && (f.start.date !== null) !== allDay)) {
     throw new HttpError(400, 'a repeating series stays all-day or timed: change one occurrence instead, or delete the series and create it again');
@@ -372,17 +439,15 @@ function changeSeries(parsed: NonNullable<ReturnType<typeof parse>>, o: Occurren
     end.addDuration(ICAL.Duration.fromSeconds(length));
   } else end.addDuration(duration);
   event.endDate = end;
-  apply(event, { title: f.title, location: f.location, notes: f.notes });
+  apply(event, { title: f.title, location: f.location, notes: f.notes, alerts: f.alerts });
+  // every occurrence: the changed ones take the new alerts too
+  if (f.alerts) for (const v of parsed.root.getAllSubcomponents('vevent')) if (v.hasProperty('recurrence-id')) setAlarms(v, f.alerts);
 }
 
 const bumpSequence = (v: ICAL.Component) => v.updatePropertyWithValue('sequence', Number(v.getFirstPropertyValue('sequence') ?? 0) + 1);
 
-/** POST /calendar/events: title, start, end (an hour later, or the same day), all_day, location, notes, calendar. */
-export async function createEvent(body: Record<string, unknown>) {
-  const f = fields(body, true);
-  const { calendars, clientOf } = await dav(true);
-  const calendar = pickCalendar(calendars, text(body.calendar));
-  const client = clientOf(calendar);
+/** A new event's VCALENDAR, with the fields applied. */
+export function newEvent(f: Fields): { uid: string; ics: string } {
   const root = new ICAL.Component(['vcalendar', [], []]);
   root.updatePropertyWithValue('prodid', '-//alfred//api//EN');
   root.updatePropertyWithValue('version', '2.0');
@@ -391,8 +456,17 @@ export async function createEvent(body: Record<string, unknown>) {
   const event = new ICAL.Event(vevent);
   event.uid = randomUUID().toUpperCase();
   apply(event, f);
-  const filename = `${event.uid}.ics`;
-  const ics = root.toString();
+  return { uid: event.uid, ics: root.toString() };
+}
+
+/** POST /calendar/events: title, start, end (an hour later, or the same day), all_day, location, notes, alerts, calendar. */
+export async function createEvent(body: Record<string, unknown>) {
+  const f = fields(body, true);
+  const { calendars, clientOf } = await dav(true);
+  const calendar = pickCalendar(calendars, text(body.calendar));
+  const client = clientOf(calendar);
+  const { uid, ics } = newEvent(f);
+  const filename = `${uid}.ics`;
   check(await client.createCalendarObject({ calendar, filename, iCalString: ics }), 'create the event');
   return written(idOf(new URL(filename, calendar.url).href, calendar), calendar, ics, 'Created');
 }
@@ -403,7 +477,7 @@ export async function createEvent(body: Record<string, unknown>) {
  */
 export async function updateEvent(id: string, body: Record<string, unknown>) {
   const f = fields(body, false);
-  if (!Object.keys(f).length) throw new HttpError(400, 'nothing to change: give title, start, end, all_day, location or notes');
+  if (!Object.keys(f).length) throw new HttpError(400, 'nothing to change: give title, start, end, all_day, location, notes or alerts');
   const { calendar, object, client } = await objectOf(id);
   const parsed = parse(object.data)!;
   let target: Date;
