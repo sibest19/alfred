@@ -278,8 +278,8 @@ packages:
   '@hapi/hoek@9.3.0':
     resolution: {integrity: sha512-/c6rf4UJlmHlC9b5BaNvzAcFv7HZ2QHaV0D4/HNlBdvFnvQq8RI4kYdhyPCl7Xj+oWvTWQ8ujhqS53LIgAe6KQ==}
 
-  '@hono/node-server@2.1.6':
-    resolution: {integrity: sha512-p/KH9MnfNcsm3sR6x4lNgm5j+QN4Et8srKredl9DZfXiyZ1UQ3aQ2YVpFLbqktYN5JI+DB+VZFKM2PqE5hLKjQ==}
+  '@hono/node-server@2.1.11':
+    resolution: {integrity: sha512-KzKz9vl4vvr1vgLHamj+g5uonbrj5NwAdO3yzOS6cd2HjALVeOgTgeZOyAzNxejbkfOOPIcvuf/Tg8l1pEFLog==}
     engines: {node: '>=20'}
     peerDependencies:
       hono: ^4 || ^5.0.0-0
@@ -360,6 +360,9 @@ packages:
 
   '@types/node@26.6.11':
     resolution: {integrity: sha512-uUyQ2XLEz+EXh34lmS3GhKrkqn/8FU7KUiKRpk347At2bmnMVWss45yz8b4FG/tUtmV1tV/+TVkITItPROyeeQ==}
+
+  '@types/node@26.6.12':
+    resolution: {integrity: sha512-h66s0eBOU3ft10iH445vz5xkINr7pxStqYUwrKDsTPlSFX8cpr95NvPL7//EXRZSWHAS5lhQMp+sRWO5a3teXg==}
 
   '@types/qrcode-terminal@0.12.2':
     resolution: {integrity: sha512-v+RcIEJ+Uhd6ygSQ0u5YYY7ZM+la7GgPbs0V/7l/kFs2uO4S8BcIUEMoP7za4DNIqNnUD5npf0A/7kBhrCKG5Q==}
@@ -572,8 +575,8 @@ packages:
     resolution: {integrity: sha512-F/1DnUGPopORZi0ni+CvrCgHQ5FyEAHRLSApuYWMmrbSwoN2Mn/7k+Gl38gJnR7yyDZk6WLXwiGod1JOWNDKGw==}
     hasBin: true
 
-  hono@4.13.17:
-    resolution: {integrity: sha512-vZIcbkvjOR5hHRWERbGkr8fGfF0GGM1ooYkuH448iO3b2AdVEr3AXZSw4Z3Kn+1L5z0CVoVeyV29VGYmFh05kQ==}
+  hono@4.13.24:
+    resolution: {integrity: sha512-p981GJXImXdtToFBi2P9SiopUeDDqGiFYj/J29F0bNw9QiiTS/pyU5MwA2VhJCOdg0BD9rCamVrxVSv23PxPeg==}
     engines: {node: '>=16.9.0'}
 
   hookified@1.15.1:
@@ -600,8 +603,8 @@ packages:
     resolution: {integrity: sha512-GnccN3rytpmsbEriYi3R1gLqWnXH2Dp4iAWYcY3sAUNRZ2zpBz8qSB0YSDTa58NSeTA6VGlAPMfbauQo0gnUGA==}
     engines: {node: '>=20.0.0'}
 
-  ip-address@10.7.6:
-    resolution: {integrity: sha512-00LYkM6byILa9eQIx6qoaXCM40xTLd56AZ4vyaPW3YTyb49VZYPo5xsiAq4tuQ54GH4R7gVdYScJ1B7B77PuTg==}
+  ip-address@10.7.7:
+    resolution: {integrity: sha512-He15rAs4jip5AEAz7XM9L+S6Y8LBMIDj6YewbYuJfmDnOCKWb+3TLOGnHFBTAIW7wpm5ohtZ+Xyo5PEaG+O2vQ==}
     engines: {node: '>= 12'}
 
   keyv@5.6.0:
@@ -632,8 +635,8 @@ packages:
   long@5.3.2:
     resolution: {integrity: sha512-mNAgZ1GmyNhD7AuqnTG3/VQ26o760+ZYBPKjPvugO8+nLbYfX6TVpJPseBvopbdY+qpZ/lKUnmEc1LeZYS3QAA==}
 
-  lru-cache@11.5.3:
-    resolution: {integrity: sha512-U4N8FgzmWxc8k1VH8Kr6lQg18U7Fjvby6wXHVRX/ZZ7IwWbRMgrRbP0Wrb5q5NVinryp4SQampHKdvtecItxUg==}
+  lru-cache@11.6.0:
+    resolution: {integrity: sha512-YkzBl7mf6lJnQyG73hQg/cP4ScPVne3glI5MWlBRdHawpugolNHSQE6hQQ98JhSLldiMpC0JC38DUgZsKqXrDQ==}
     engines: {node: 20 || >=22}
 
   mailparser@3.15.2:
@@ -776,8 +779,8 @@ packages:
   undici-types@8.9.0:
     resolution: {integrity: sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg==}
 
-  ws@8.22.1:
-    resolution: {integrity: sha512-oyL6OPYme/CmiFvNuGzeoxCJ4nOrZE2O1FwM9MWM1AsGri6nLXB2pg+lNA8aLeXMSav0J6eIVS1j6vUPzUtK9g==}
+  ws@8.23.2:
+    resolution: {integrity: sha512-k8Zc7HsqpROHbKpQHKLrwhmxCjtQjinQaM0+9KTmMvwl+kKvLKS3DZWvJYcBVcc1bRX0lo9T0zgVwmmclQ9V7g==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -821,9 +824,9 @@ snapshots:
 
   '@hapi/hoek@9.3.0': {}
 
-  '@hono/node-server@2.1.6(hono@4.13.17)':
+  '@hono/node-server@2.1.11(hono@4.13.24)':
     dependencies:
-      hono: 4.13.17
+      hono: 4.13.24
 
   '@keyv/bigmap@1.3.1(keyv@5.6.0)':
     dependencies:
@@ -839,9 +842,9 @@ snapshots:
 
   '@modelcontextprotocol/node@2.1.2(@modelcontextprotocol/server@2.5.0)':
     dependencies:
-      '@hono/node-server': 2.1.6(hono@4.13.17)
+      '@hono/node-server': 2.1.11(hono@4.13.24)
       '@modelcontextprotocol/server': 2.5.0
-      hono: 4.13.17
+      hono: 4.13.24
 
   '@modelcontextprotocol/server@2.5.0':
     dependencies:
@@ -891,6 +894,10 @@ snapshots:
       mailparser: 3.15.2
 
   '@types/node@26.6.11':
+    dependencies:
+      undici-types: 8.9.0
+
+  '@types/node@26.6.12':
     dependencies:
       undici-types: 8.9.0
 
@@ -978,10 +985,10 @@ snapshots:
       baileys-core: 0.6.1
       libsignal: 7.0.1
       long: 5.3.2
-      lru-cache: 11.5.3
+      lru-cache: 11.6.0
       pino: 9.14.0
       protococktail: 3.1058448691.0
-      ws: 8.22.1
+      ws: 8.23.2
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
@@ -1032,7 +1039,7 @@ snapshots:
 
   he@1.2.0: {}
 
-  hono@4.13.17: {}
+  hono@4.13.24: {}
 
   hookified@1.15.1: {}
 
@@ -1070,7 +1077,7 @@ snapshots:
       pino: 10.3.1
       socks: 2.8.11
 
-  ip-address@10.7.6: {}
+  ip-address@10.7.7: {}
 
   keyv@5.6.0:
     dependencies:
@@ -1099,7 +1106,7 @@ snapshots:
 
   long@5.3.2: {}
 
-  lru-cache@11.5.3: {}
+  lru-cache@11.6.0: {}
 
   mailparser@3.15.2:
     dependencies:
@@ -1193,7 +1200,7 @@ snapshots:
       '@protobufjs/path': 1.1.2
       '@protobufjs/pool': 1.1.0
       '@protobufjs/utf8': 1.1.2
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
       long: 5.3.2
 
   protococktail@3.1058448691.0:
@@ -1229,7 +1236,7 @@ snapshots:
 
   socks@2.8.11:
     dependencies:
-      ip-address: 10.7.6
+      ip-address: 10.7.7
       smart-buffer: 4.2.0
 
   sonic-boom@4.2.1:
@@ -1288,7 +1295,7 @@ snapshots:
 
   undici-types@8.9.0: {}
 
-  ws@8.22.1: {}
+  ws@8.23.2: {}
 
   xml-js@1.6.11:
     dependencies:
