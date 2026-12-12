@@ -8,7 +8,7 @@ FROM node:26-bookworm-slim@sha256:0042e17d232a87a2cd485be1da7900fca4d10a4ad11b29
 ADD --checksum=sha256:0aa21263ab3beb501bc023216c59682459199c91303f70d0ac57dfc456d8d12b https://api.github.com/repos/plastic-labs/honcho/tarball/894b88321872e01702a1aa638ddfdde6ad60f173 /tmp/honcho.tar.gz
 RUN mkdir /plugin && tar -xzf /tmp/honcho.tar.gz --strip-components=2 -C /plugin plastic-labs-honcho-894b883/hermes-plugin-honcho
 
-FROM nousresearch/hermes-agent:v0.23.5@sha256:bc79a80fc9cb97521f4380c5d5b2ad88e2469e50fc1d5027339bbb42cc206854
+FROM nousresearch/hermes-agent:v1.0.2@sha256:08cb9e4a747055943ab6e7d9c3940c1a622cd032e7bf2f0c63cf9afcb080158a
 COPY --from=plugin /plugin/ /opt/hermes/plugins/memory/honcho/
 # honcho-ai and nothing else: the rest of its dependency closure already ships in the Hermes venv
 COPY honcho.requirements.txt /tmp/honcho.requirements.txt
@@ -19,9 +19,14 @@ RUN set -- /opt/hermes/tools/uv-*/uv; "$1" pip install --python /opt/hermes/.ven
 # shortcut: patches Hermes's code, fails the build when upstream changes it; drop it once Hermes can disable sync-back.
 RUN /opt/hermes/.venv/bin/python - <<'PY'
 from pathlib import Path
-path = Path("/opt/hermes/tools/environments/file_sync.py")
+path = Path("/opt/hermes/terminal_backends/file_sync.py")
 source = path.read_text()
-old = "        with self._transaction_lock:\n            self._sync_back_transaction(hermes_home=hermes_home)\n"
+old = """        # teardown_in_progress: a GC pass inside this sync-back hands another env's cleanup off
+        # instead of re-taking the .sync.lock flock this thread holds (#158591).
+        with self._transaction_lock, self._owner_scope(teardown=True), teardown_in_progress():
+            # The home in effect (the owner's once bound): the same home get_files_fn maps into.
+            self._sync_back_transaction(hermes_home=hermes_home or get_hermes_home())
+"""
 assert source.count(old) == 1, "FileSyncManager.sync_back changed upstream: review this patch"
 path.write_text(source.replace(old, "        return  # alfred: nothing comes back from a remote terminal backend\n"))
 PY
