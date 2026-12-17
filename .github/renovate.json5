@@ -7,6 +7,8 @@
   labels: ['dependencies'],
   // A version is proposed after it has been out for a while: time for a hijacked release to be pulled
   minimumReleaseAge: '3 days',
+  // Resolve mature transitive versions on each lockfile refresh so rebases don't restart the wait.
+  npm: { minimumReleaseAgePackageManagerSync: true },
   osvVulnerabilityAlerts: true,
   // Digests without a release date skip that wait on purpose (timestamp-optional below): not a dashboard problem
   logLevelRemap: [
