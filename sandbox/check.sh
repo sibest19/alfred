@@ -60,7 +60,7 @@ import os
 
 # shortcut: pinned Hermes internal APIs, revisit this check when upgrading the Hermes image.
 import tools.code_execution_tool
-import tools.file_tools
+import tools.builtin.files.tool
 import tools.terminal_tool
 from tools.registry import registry
 
