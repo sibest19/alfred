@@ -4,6 +4,11 @@ packages:
   - api
   - mcp
 
+# Renovate enforces one day for the exact Baileys pin in ingest. A full lockfile
+# refresh would otherwise reject that pin until the three-day window expires.
+minimumReleaseAgeExclude:
+  - baileys
+
 allowBuilds:
   baileys: true
   protobufjs: true
