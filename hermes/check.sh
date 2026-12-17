@@ -89,6 +89,18 @@ assert open("/opt/data/cron/ingest_health.state").read() == "up"
 cron = _resolve_cron_enabled_toolsets({}, {"mcp_servers": {"alfred": {"url": "http://mcp:8080/mcp", "trust": "untrusted"}},
                                            "platform_toolsets": {"cron": ["alfred"]}})
 assert cron == ["alfred"], cron
+from cron.scheduler import _resolve_cron_disabled_toolsets
+from tools.toolsets import _get_platform_tools, _select_tool_names
+cfg = {"platform_toolsets": {"telegram": ["skills"], "cron": ["memory"]},
+       "agent": {"disabled_toolsets": ["browser"]}, "cron": {"disabled_toolsets": ["skills"]}}
+skills = {"skills_list", "skill_view", "skill_manage"}
+chat = _get_platform_tools(cfg, "telegram")
+assert skills <= _select_tool_names(list(chat), cfg["agent"]["disabled_toolsets"], True)
+job_tools = _resolve_cron_enabled_toolsets({"enabled_toolsets": ["skills", "memory"]}, cfg)
+blocked = _resolve_cron_disabled_toolsets(cfg)
+assert {"browser", "cronjob", "skills"} <= set(blocked)
+assert skills.isdisjoint(_select_tool_names(job_tools, blocked, True))
+assert "skills" not in _resolve_cron_disabled_toolsets({})
 print("ok: scheduled jobs")'
 # Alfred's plugin (plugin/): bundled but off until enabled; once enabled its guidance joins every new session's
 # system prompt, and the persona stays the one in SOUL.md.

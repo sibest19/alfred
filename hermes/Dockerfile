@@ -29,6 +29,13 @@ old = """        # teardown_in_progress: a GC pass inside this sync-back hands a
 """
 assert source.count(old) == 1, "FileSyncManager.sync_back changed upstream: review this patch"
 path.write_text(source.replace(old, "        return  # alfred: nothing comes back from a remote terminal backend\n"))
+# Per-job enabled_toolsets override platform_toolsets.cron. Remove this patch when Hermes supports
+# a cron-only denylist, after verifying that explicit job selections cannot override it.
+path = Path("/opt/hermes/cron/scheduler.py")
+source = path.read_text()
+old = '    user_disabled = parse_config_string_list(agent_cfg.get("disabled_toolsets"))'
+assert source.count(old) == 1, "Review the cron toolset policy against upstream"
+path.write_text(source.replace(old, old + '\n    user_disabled = [*user_disabled, *parse_config_string_list(cron_cfg.get("disabled_toolsets"))]'))
 PY
 # Alfred's own plugin (README.md, Alfred's plugin): off until `hermes plugins enable alfred`
 COPY plugin/ /opt/hermes/plugins/alfred/

@@ -148,12 +148,23 @@ network. Ingest's port serves only `/health` and `/metrics` (connection state an
 Scheduled runs get every tool Hermes has (terminal, web, delegation, ...) unless their list is set. Limit them to the
 MCP server, by the name of its `mcp_servers` entry. This covers jobs without a toolset list of their own; a job the
 agent creates from a chat (the `cronjob` toolset) can carry one that wins, so leave `cronjob` off the chat platforms
-or cap every run with `agent.disabled_toolsets`:
+or cap every run with `agent.disabled_toolsets` (all platforms). This image also supports
+`cron.disabled_toolsets` for restrictions that apply only to scheduled runs, even when a job
+explicitly requests a blocked toolset. For example, to keep skill tools available in chat only:
 
 ```yaml
 platform_toolsets:
+  telegram: [alfred, skills]
   cron: [alfred]
+cron:
+  disabled_toolsets: [skills]
+skills:
+  write_approval: true
+  guard_agent_created: true
 ```
+
+Before rolling back to an image without this setting, move these restrictions to
+`agent.disabled_toolsets` and restart the gateway to keep them in force.
 
 Writes are refused unless approved earlier: `approvals.cron_mode` (`deny` by default) refuses flagged commands, and
 a write tool on a `trust: untrusted` MCP server needs an approval nobody is there to give, except for a tool approved
