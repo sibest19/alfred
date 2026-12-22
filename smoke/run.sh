@@ -61,8 +61,15 @@ BEGIN;
 SET LOCAL ROLE api_access;
 INSERT INTO mail_drafts (parent_hash, request_hash) VALUES ('fixture', 'first');
 INSERT INTO mail_drafts (parent_hash, request_hash) VALUES ('fixture', 'second') ON CONFLICT DO NOTHING;
-UPDATE mail_drafts SET saved = true WHERE parent_hash = 'fixture';
-SELECT 1 / count(*) FROM mail_drafts WHERE parent_hash = 'fixture' AND request_hash = 'first' AND saved;
+-- what the API's role may do to a reservation: backdate an unclear one, release a refused one, finish a saved one
+UPDATE mail_drafts SET created_at = now() - interval '270 seconds' WHERE parent_hash = 'fixture' AND NOT saved;
+SELECT 1 / (SELECT count(*) FROM mail_drafts WHERE created_at < now() - interval '4 minutes');
+INSERT INTO mail_drafts (parent_hash, request_hash) VALUES ('refused', 'first');
+DELETE FROM mail_drafts WHERE parent_hash = 'refused' AND NOT saved;
+UPDATE mail_drafts SET saved = true, request_hash = 'second' WHERE parent_hash = 'fixture';
+DELETE FROM mail_drafts WHERE parent_hash = 'fixture' AND NOT saved;
+SELECT 1 / count(*) FROM mail_drafts WHERE parent_hash = 'fixture' AND request_hash = 'second' AND saved;
+SELECT 1 / (1 - count(*)) FROM mail_drafts WHERE parent_hash = 'refused';
 ROLLBACK;
 SQL
 dc up -d api

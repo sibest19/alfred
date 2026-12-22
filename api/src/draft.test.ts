@@ -27,21 +27,32 @@ function fixture({ mock }: TestContext) {
     uids: [42],
     bytes: Buffer.from('original'),
     appended: [] as Buffer[],
-    // what the server does with an APPEND: the default acknowledges it
+    // the Message-IDs in the Drafts folder: an APPEND lands there unless the server refuses it
+    stored: [] as string[],
+    lands: true,
+    // what the client hears back from an APPEND: the default acknowledges it
     append: async (): Promise<unknown> => ({}),
-    records: new Map<string, { request: string; saved: boolean }>(),
+    // a header search in Drafts answers from `stored` unless overridden
+    found: undefined as unknown,
+    searched: 0,
+    records: new Map<string, { request: string; saved: boolean; at: number }>(),
+    now: 0,
   };
   const proto = ImapFlow.prototype;
   mock.method(proto, 'connect', async () => {});
   mock.method(proto, 'logout', async () => {});
   mock.method(proto, 'noop', async () => {});
   mock.method(proto, 'getMailboxLock', async (box: string, opts: object) => {
-    assert.equal(box, 'INBOX');
+    assert.ok(box === 'INBOX' || box === state.boxes[0].path);
     assert.deepEqual(opts, { readOnly: true });
     return { release() {} };
   });
   mock.method(proto, 'list', async () => state.boxes);
-  mock.method(proto, 'search', async (query: object) => {
+  mock.method(proto, 'search', async (query: { header?: { 'message-id': string } }) => {
+    if (query.header) {
+      state.searched++;
+      return state.found ?? (state.stored.includes(query.header['message-id']) ? [1] : []);
+    }
     assert.deepEqual(query, { emailId: '123' });
     return state.uids;
   });
@@ -55,17 +66,28 @@ function fixture({ mock }: TestContext) {
     assert.equal(path, state.boxes[0].path);
     assert.deepEqual(flags, ['\\Draft', '\\Seen']);
     state.appended.push(raw);
+    if (state.lands) state.stored.push(/^Message-ID:\s+(<.+>)\r$/m.exec(raw.toString('latin1'))![1]);
     return state.append();
   });
-  // the ledger's rules (draft.ts), without Postgres: one row per parent, replayed only once saved and unchanged
+  // the ledger's rules (draft.ts) without Postgres, on a clock the tests move
   const store = {
     async reserve(key: string, request: string) {
       const row = state.records.get(key);
-      if (row && (!row.saved || row.request !== request)) throw new HttpError(409, 'conflict');
-      if (!row) state.records.set(key, { request, saved: false });
-      return !row;
+      if (!row) {
+        state.records.set(key, { request, saved: false, at: state.now });
+        return { state: 'fresh' as const, request };
+      }
+      if (!row.saved && row.at < state.now - 300_000) {
+        row.at = state.now;
+        return { state: 'check' as const, request: row.request };
+      }
+      if (!row.saved) throw new HttpError(503, 'in progress');
+      if (row.request !== request) throw new HttpError(409, 'conflict');
+      return { state: 'saved' as const, request };
     },
-    async saved(key: string) { state.records.get(key)!.saved = true; },
+    async finish(key: string, request: string) { Object.assign(state.records.get(key)!, { saved: true, request }); },
+    async release(key: string) { if (!state.records.get(key)?.saved) state.records.delete(key); },
+    async uncertain(key: string) { state.records.get(key)!.at = state.now - 270_000; },
   };
   const whatsapp = async (id: string) => (id === '9' ? unavailable(attachmentInfo({ kind: 'whatsapp', id }), 'media_expired')
     : { info: attachmentInfo({ kind: 'whatsapp', id }, 'image.png', 'image/png'), bytes: state.bytes });
@@ -199,7 +221,7 @@ test('only one provider-designated Drafts folder is written to', async (t) => {
   assert.equal(state.records.size + state.appended.length, 0);
 });
 
-test('concurrent calls append once: the second is refused while the first is pending', async (t) => {
+test('concurrent calls append once: the second is told to retry while the first is saving', async (t) => {
   const { state, save } = fixture(t);
   let acknowledge = () => {};
   let appending = () => {};
@@ -207,27 +229,100 @@ test('concurrent calls append once: the second is refused while the first is pen
   state.append = () => new Promise((resolve) => { appending(); acknowledge = () => resolve({}); });
   const first = save();
   await started;
-  await assert.rejects(save(), { status: 409 });
+  await assert.rejects(save(), { status: 503 });
+  // not even minutes later, short of the takeover time, while the first is still at it
+  state.now += 299_000;
+  await assert.rejects(save(), { status: 503 });
   acknowledge();
   assert.equal((await first).replayed, false);
   assert.equal((await save()).replayed, true);
   assert.equal(state.appended.length, 1);
+  assert.equal(state.searched, 0);
 });
 
-test('a lost acknowledgement blocks every further attempt instead of risking a second draft', async (t) => {
+const refusal = (fields: object) => async () => { throw Object.assign(new Error('refused'), fields); };
+
+test('a refused APPEND releases the mail: the next call saves the draft', async (t) => {
   const { state, save } = fixture(t);
-  state.append = async () => { throw new Error('connection lost'); };
+  state.lands = false;
+  for (const append of [refusal({ responseStatus: 'NO' }), refusal({ responseStatus: 'BAD' }),
+    refusal({ serverResponseCode: 'APPENDLIMIT' }), async () => undefined]) {
+    state.append = append;
+    await assert.rejects(save(), { status: 503 });
+    assert.equal(state.records.size, 0);
+  }
+  state.lands = true;
+  state.append = async () => ({});
+  // at once, and with another text: nothing was saved before
+  assert.equal((await save({ ...input, body: 'Changed' })).replayed, false);
+  assert.equal(state.appended.length, 5);
+  assert.equal(state.searched, 0);
+});
+
+test('a lost acknowledgement with the draft in Drafts is recognised, never appended again', async (t) => {
+  const { state, save } = fixture(t);
+  state.append = refusal({ code: 'ECONNRESET' });
   await assert.rejects(save(), { status: 502 });
   state.append = async () => ({});
-  await assert.rejects(save(), { status: 409 });
-  await assert.rejects(save({ ...input, body: 'Changed' }), { status: 409 });
-  assert.equal(state.appended.length, 1);
-  // no answer at all (the session was gone) is as uncertain, for another mail
-  state.headers = state.headers.map((h) => h.replace('<parent@', '<another@'));
-  state.append = async () => undefined;
+  // too early for a late APPEND to have landed: wait
+  state.now += 29_000;
+  await assert.rejects(save(), { status: 503 });
+  state.now += 2_000;
+  // a check that gets no usable answer decides nothing
+  state.found = false;
   await assert.rejects(save(), { status: 502 });
-  await assert.rejects(save(), { status: 409 });
+  state.found = undefined;
+  state.now += 31_000;
+  // the draft that is there holds the first text: another one is not passed off as saved
+  await assert.rejects(save({ ...input, body: 'Changed' }), { status: 409 });
+  assert.deepEqual(await save(), { status: 'saved', replayed: true, reply_to_id: 'INBOX:42', account: 'icloud', mailbox: 'Drafts' });
+  assert.equal(state.appended.length, 1);
+  assert.equal(state.searched, 2);
+});
+
+test('a lost acknowledgement with no draft in Drafts is saved by one new APPEND', async (t) => {
+  const { state, save } = fixture(t);
+  state.lands = false;
+  state.append = refusal({ responseStatus: 'BYE' });
+  await assert.rejects(save(), { status: 502 });
+  state.lands = true;
+  state.append = async () => ({});
+  state.now += 31_000;
+  // two retries at once: one takes the reservation over and appends, the other waits its turn
+  let acknowledge = () => {};
+  let appending = () => {};
+  const started = new Promise<void>((resolve) => { appending = resolve; });
+  state.append = () => new Promise((resolve) => { appending(); acknowledge = () => resolve({}); });
+  const retry = save();
+  await started;
+  await assert.rejects(save(), { status: 503 });
+  acknowledge();
+  assert.equal((await retry).replayed, false);
+  assert.equal(state.searched, 1);
+  assert.equal((await save()).replayed, true);
   assert.equal(state.appended.length, 2);
+  assert.equal(state.stored.length, 1);
+});
+
+test('a reservation left by a process that died is checked after five minutes', async (t) => {
+  const { state, save } = fixture(t);
+  // the process stopped between the reservation and the answer: once with the draft written, once without
+  for (const lands of [true, false]) {
+    state.headers = state.headers.map((h) => h.replace(/^Message-ID: <\w+@/, 'Message-ID: <died' + lands + '@'));
+    state.lands = lands;
+    state.append = () => new Promise(() => {});
+    void save().catch(() => {});
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    state.lands = true;
+    state.append = async () => ({});
+    state.now += 300_000;
+    await assert.rejects(save(), { status: 503 });
+    state.now += 1_000;
+    assert.equal((await save()).replayed, lands);
+    assert.equal((await save()).replayed, true);
+  }
+  assert.equal(state.appended.length, 3);
+  assert.equal(state.stored.length, 2);
 });
 
 test('a session that died while attachments were read fails before anything is reserved', async (t) => {

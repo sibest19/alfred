@@ -23,17 +23,33 @@ const schema = z.strictObject({
 const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const messageId = /^<[^<>\s\p{Cc}@]{1,200}@[^<>\s\p{Cc}@]{1,200}>$/u;
 
+// One row per received mail. An unsaved row is a save in progress for five minutes (requests end well before);
+// after that, or 30 seconds after an unclear APPEND, the next call takes it over and looks in Drafts first.
 const ledger = {
-  async reserve(parent: string, request: string) {
+  /** fresh: reserved now. check: took over a save that never finished. saved: an earlier call saved `request`. */
+  async reserve(parent: string, request: string): Promise<{ state: 'fresh' | 'check' | 'saved'; request: string }> {
     const inserted = await sql`INSERT INTO mail_drafts (parent_hash, request_hash) VALUES (${parent}, ${request})
       ON CONFLICT DO NOTHING RETURNING parent_hash`;
-    if (inserted.length) return true;
-    const [existing] = await sql`SELECT saved, request_hash FROM mail_drafts WHERE parent_hash = ${parent}`;
-    if (!existing?.saved || existing.request_hash !== request) throw new HttpError(409, 'draft pending or conflicting');
-    return false;
+    if (inserted.length) return { state: 'fresh', request };
+    // one statement, so only one of two concurrent calls takes a stale row over
+    const [stale] = await sql`UPDATE mail_drafts SET created_at = now() WHERE parent_hash = ${parent} AND NOT saved
+      AND created_at < now() - interval '5 minutes' RETURNING request_hash`;
+    if (stale) return { state: 'check', request: stale.request_hash };
+    const [row] = await sql`SELECT saved, request_hash FROM mail_drafts WHERE parent_hash = ${parent}`;
+    if (!row?.saved) throw new HttpError(503, 'another save of this draft is in progress, retry in a few minutes');
+    if (row.request_hash !== request) throw new HttpError(409, 'a different draft was already saved for this mail');
+    return { state: 'saved', request };
   },
-  async saved(parent: string) {
-    await sql`UPDATE mail_drafts SET saved = true WHERE parent_hash = ${parent}`;
+  async finish(parent: string, request: string) {
+    await sql`UPDATE mail_drafts SET saved = true, request_hash = ${request} WHERE parent_hash = ${parent}`;
+  },
+  /** Nothing was written: the next call starts over. */
+  async release(parent: string) {
+    await sql`DELETE FROM mail_drafts WHERE parent_hash = ${parent} AND NOT saved`;
+  },
+  /** The draft may or may not exist: checked by the next call, once a late APPEND has had time to land. */
+  async uncertain(parent: string) {
+    await sql`UPDATE mail_drafts SET created_at = now() - interval '270 seconds' WHERE parent_hash = ${parent} AND NOT saved`;
   },
 };
 
@@ -82,22 +98,52 @@ export async function createDraft(input: unknown, store = ledger, whatsapp = arc
     const subject = (mail.subject ?? '').replace(/[\p{Cc}\p{Cf}]/gu, ' ').slice(0, 500);
     const references = [mail.references ?? []].flat().filter((r) => messageId.test(r)).slice(-20);
     const parent = hash([acct.user.toLowerCase(), id]);
+    const draftId = '<' + parent + '@' + acct.user.split('@').pop() + '>';
+    const drafts = boxes[0].path;
     const raw = await new MailComposer({
       from: acct.user, to, subject: /^re:/i.test(subject) ? subject : 'Re: ' + subject,
-      messageId: '<' + parent + '@' + acct.user.split('@').pop() + '>', inReplyTo: id, references: [...references, id],
+      messageId: draftId, inReplyTo: id, references: [...references, id],
       text: body, attachments: files, disableFileAccess: true, disableUrlAccess: true,
     }).compile().build();
     // Attachments came over other connections: a session that died meanwhile must fail here, before the reservation.
     await client.noop();
-    const fresh = await store.reserve(parent, hash([parsed.data, to, files.map((f) => createHash('sha256').update(f.content).digest('hex'))]));
-    if (fresh) {
+    const request = hash([parsed.data, to, files.map((f) => createHash('sha256').update(f.content).digest('hex'))]);
+    const held = await store.reserve(parent, request);
+    let replayed = held.state === 'saved';
+    if (!replayed) {
+      let refused = false;
       try {
-        if (!await client.append(boxes[0].path, raw, ['\\Draft', '\\Seen'])) throw new Error();
-        await store.saved(parent);
-      } catch {
-        throw new HttpError(502, 'draft outcome uncertain, inspect Drafts');
+        // An earlier save never finished: if its draft arrived, it must not be written a second time.
+        if (held.state === 'check' && await withMailbox(acct, drafts, async (other) => {
+          const found = await other.search({ header: { 'message-id': draftId } }, { uid: true });
+          // a refused search answers false, which must not read as "not there"
+          if (!Array.isArray(found)) throw new Error('search refused');
+          return found.length > 0;
+        })) {
+          await store.finish(parent, held.request);
+          if (held.request !== request) throw new HttpError(409, 'a different draft was already saved for this mail');
+          replayed = true;
+        } else {
+          try {
+            // no result: the session was not usable and nothing was sent
+            refused = !await client.append(drafts, raw, ['\\Draft', '\\Seen']);
+          } catch (err: any) {
+            // a tagged NO or BAD, or a size limit checked before sending: the server holds no draft
+            refused = ['NO', 'BAD'].includes(err?.responseStatus) || err?.serverResponseCode === 'APPENDLIMIT';
+            if (!refused) throw err;
+          }
+          if (!refused) await store.finish(parent, request);
+        }
+      } catch (err) {
+        if (err instanceof HttpError) throw err;
+        await store.uncertain(parent).catch(() => {});
+        throw new HttpError(502, 'draft outcome uncertain: retry the same request in a minute, Drafts is checked first');
+      }
+      if (refused) {
+        await store.release(parent).catch(() => {});
+        throw new HttpError(503, 'the mail server refused the draft: nothing was saved, retry later');
       }
     }
-    return { status: 'saved', replayed: !fresh, reply_to_id, account: acct.name, mailbox: boxes[0].path };
+    return { status: 'saved', replayed, reply_to_id, account: acct.name, mailbox: drafts };
   });
 }
