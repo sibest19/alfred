@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { crc32 } from 'node:zlib';
-import { archiveFile } from './archive-file.js';
+import { archiveFile } from './archive/archive-file.js';
 import { attachmentInfo, attachmentName, extractAttachment, MAX_ATTACHMENT_BYTES } from './attachments.js';
 
 const info = (name: string, type: string) => attachmentInfo({ kind: 'whatsapp', id: '1' }, name, type);

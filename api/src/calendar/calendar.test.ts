@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import ICAL from 'ical.js';
 import type { DAVCalendar } from 'tsdav';
 import { apply, changeSeries, exceptionFor, fields, line, newEvent, occurrenceOn, occurrences, parse, view } from './calendar.js';
-import { fromWall } from './clock.js';
-import { HttpError } from './http.js';
+import { fromWall } from '../clock.js';
+import { HttpError } from '../http.js';
 
 const calendar = { url: 'https://dav.example/calendars/home/', displayName: 'Home' } as DAVCalendar;
 

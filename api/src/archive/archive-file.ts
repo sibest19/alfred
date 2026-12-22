@@ -1,7 +1,7 @@
 import { constants } from 'node:fs';
 import { open, readFile, readlink, realpath } from 'node:fs/promises';
 import { isAbsolute, resolve, sep } from 'node:path';
-import { MAX_ATTACHMENT_BYTES } from './attachments.js';
+import { MAX_ATTACHMENT_BYTES } from '../attachments.js';
 
 function inDirectory(root: string, file: string) {
   return file.startsWith(root + sep);

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import ICAL from 'ical.js';
-import { fromWall } from './clock.js';
+import { fromWall } from '../clock.js';
 import { collectionNames } from './radicale.js';
 import { complete, newTodo, rename, setDue, vtodoOf } from './todos.js';
 

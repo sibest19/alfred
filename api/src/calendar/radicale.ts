@@ -5,8 +5,8 @@ import {
   createCalendarObject, deleteCalendarObject, fetchCalendarObjects, fetchCalendars, getBasicAuthHeaders, updateCalendarObject,
   type DAVCalendar,
 } from 'tsdav';
-import { config } from './config.js';
-import { HttpError } from './http.js';
+import { config } from '../config.js';
+import { HttpError } from '../http.js';
 
 const DISCOVERY_TTL = 10 * 60_000;
 

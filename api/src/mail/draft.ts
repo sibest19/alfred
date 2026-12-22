@@ -3,9 +3,9 @@ import { sql } from '@alfred/db';
 import { simpleParser } from 'mailparser';
 import MailComposer from 'nodemailer/lib/mail-composer/index.js';
 import * as z from 'zod';
-import { archiveOriginal } from './archive.js';
-import { MAX_ATTACHMENT_BYTES } from './attachments.js';
-import { HttpError } from './http.js';
+import { archiveOriginal } from '../archive/archive.js';
+import { MAX_ATTACHMENT_BYTES } from '../attachments.js';
+import { HttpError } from '../http.js';
 import { account, mailOriginal, PART, splitMailId, withMailbox } from './mail.js';
 
 const mailId = z.string().max(220).regex(/^[^,\p{Cc}]+$/u).refine((id) => {

@@ -5,8 +5,8 @@
 import { createHash, randomUUID } from 'node:crypto';
 import ICAL from 'ical.js';
 import type { DAVCalendar } from 'tsdav';
-import { day, fromWall, wall, weekday, when } from './clock.js';
-import { HttpError, param, text, tz, type Query } from './http.js';
+import { day, fromWall, wall, weekday, when } from '../clock.js';
+import { clip, fold, HttpError, oneLine, param, text, tz, type Query } from '../http.js';
 import { collectionNames, nameIn, radicale, type Dav } from './radicale.js';
 
 const MAX_TEXT = 500;
@@ -228,9 +228,6 @@ export function newTodo(f: { title: string; due: Date | null; notes: string; rep
 
 // --- views ---
 
-const oneLine = (v: unknown) => String(v ?? '').split(/\s*\n\s*/).filter(Boolean).join(', ').replace(/[ \t]+/g, ' ').trim();
-const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}…` : s);
-
 function view(id: string, list: DAVCalendar, vtodo: ICAL.Component, notesMax = 200) {
   const due = vtodo.getFirstPropertyValue('due') as ICAL.Time | null;
   const w = due ? wallOf(due) : null;
@@ -255,8 +252,6 @@ function line(t: View): string {
     t.repeats && `repeats ${t.repeats}`, t.done && t.completed && `done ${t.completed}`, t.list, t.notes && `notes: ${t.notes}`,
   ].filter(Boolean).join(' | ');
 }
-
-const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 /** GET /todos: the open reminders (with done=true the completed ones too), by words and list; by due time. */
 export async function listTodos(q: Query) {
