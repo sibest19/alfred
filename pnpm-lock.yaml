@@ -206,6 +206,9 @@ importers:
       mailparser:
         specifier: 3.15.5
         version: 3.15.5
+      nodemailer:
+        specifier: 10.6.7
+        version: 10.6.7
       pino:
         specifier: 10.4.0
         version: 10.4.0
@@ -215,10 +218,16 @@ importers:
       tsdav:
         specifier: 2.5.2
         version: 2.5.2
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
     devDependencies:
       '@types/mailparser':
         specifier: 3.10.0
         version: 3.10.0
+      '@types/nodemailer':
+        specifier: 8.0.2
+        version: 8.0.2
 
   db:
     dependencies:
@@ -360,6 +369,9 @@ packages:
 
   '@types/node@26.6.12':
     resolution: {integrity: sha512-h66s0eBOU3ft10iH445vz5xkINr7pxStqYUwrKDsTPlSFX8cpr95NvPL7//EXRZSWHAS5lhQMp+sRWO5a3teXg==}
+
+  '@types/nodemailer@8.0.2':
+    resolution: {integrity: sha512-c7M5ox8p0nEOfbJ2E9Qcmt8/QCu/VzsiAhzBiZbvky2PhKZDHpKB3sQHBM5MEZNkCfBOaS6S9//AGPRTNB7IaA==}
 
   '@types/qrcode-terminal@0.12.2':
     resolution: {integrity: sha512-v+RcIEJ+Uhd6ygSQ0u5YYY7ZM+la7GgPbs0V/7l/kFs2uO4S8BcIUEMoP7za4DNIqNnUD5npf0A/7kBhrCKG5Q==}
@@ -893,6 +905,10 @@ snapshots:
   '@types/node@26.6.12':
     dependencies:
       undici-types: 8.9.0
+
+  '@types/nodemailer@8.0.2':
+    dependencies:
+      '@types/node': 26.6.12
 
   '@types/qrcode-terminal@0.12.2': {}
 

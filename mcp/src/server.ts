@@ -6,7 +6,7 @@ import type { Config } from './config.js';
 import { createArchiveTools } from './tools.js';
 
 export function createService(config: Config) {
-  return createTransport(config, createArchiveTools(config), 16 * 1024);
+  return createTransport(config, createArchiveTools(config), 64 * 1024);
 }
 
 export function createTransport(config: Pick<Config, 'allowedHosts' | 'mcpToken' | 'rateLimit' | 'maxConcurrent'>,

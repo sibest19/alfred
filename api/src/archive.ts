@@ -70,6 +70,11 @@ export async function context(id: string, q: Query) {
 export async function readArchiveAttachment(id: string, q: Query) {
   if (!/^[1-9]\d{0,15}$/.test(id) || Number(id) > Number.MAX_SAFE_INTEGER) throw new HttpError(400, 'invalid message id');
   const vision = attachmentVision(param(q, 'vision'));
+  const result = await archiveOriginal(id);
+  return 'status' in result ? result : extractAttachment(result.info, result.bytes, vision);
+}
+
+export async function archiveOriginal(id: string) {
   const [media] = await sql<{ status: string | null; path: string | null; file_name: string | null; mimetype: string | null }[]>`
     SELECT md.status, md.path, md.file_name, md.mimetype FROM messages m
     LEFT JOIN media md ON m.id = md.message_id WHERE m.id = ${id}::bigint`;
@@ -81,7 +86,7 @@ export async function readArchiveAttachment(id: string, q: Query) {
     return unavailable(info, reasons[media.status] ?? 'media_missing');
   }
   const file = await archiveFile(config.mediaDir, media.path);
-  return 'reason' in file ? unavailable(info, file.reason) : extractAttachment(info, file.bytes, vision);
+  return 'reason' in file ? unavailable(info, file.reason) : { info, bytes: file.bytes };
 }
 
 export async function stats(q: Query) {

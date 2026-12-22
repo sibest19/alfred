@@ -1,4 +1,4 @@
-// iCloud Mail and Gmail over IMAP, read only: search a mailbox, read messages in full. Mailboxes are opened read only
+// iCloud Mail and Gmail over IMAP: search a mailbox, read messages in full. Mailboxes are opened read only
 // (EXAMINE), so reading never marks a message as seen. One connection per request: a few calls an hour don't need
 // a pool, and a connection the server dropped while idle can't hang a request.
 // Each answer carries `text`, the same as lines for a prompt, so an agent's tool can pass on that alone.
@@ -19,7 +19,7 @@ const MAX_SOURCE = 4 * 1024 * 1024;
 const ICLOUD = 'icloud';
 type Account = { name: string; gmail: boolean; host: string; user: string; password: string };
 
-function account(name = ICLOUD): Account {
+export function account(name = ICLOUD): Account {
   if (name === ICLOUD) {
     if (!config.icloud.user || !config.icloud.password) throw new HttpError(503, 'iCloud is not configured (ICLOUD_USER, ICLOUD_PASSWORD)');
     return { name, gmail: false, host: 'imap.mail.me.com', ...config.icloud };
@@ -78,13 +78,18 @@ async function inMailbox<T>(client: ImapFlow, mailbox: string, fn: () => Promise
   }
 }
 
+// The account's own Sent and Drafts folders, whatever the provider or its language calls them
+const SPECIAL = new Map([['sent', '\\Sent'], ['drafts', '\\Drafts']]);
+
 // mailbox undefined: Gmail's All Mail (what Gmail's own search covers), iCloud's INBOX
-async function withMailbox<T>(a: Account, mailbox: string | undefined, fn: (client: ImapFlow, mailbox: string) => Promise<T>): Promise<T> {
+export async function withMailbox<T>(a: Account, mailbox: string | undefined, fn: (client: ImapFlow, mailbox: string) => Promise<T>): Promise<T> {
   return withClient(a, async (client) => {
     if (mailbox === undefined && a.gmail) {
       mailbox = (await client.list()).find((m) => m.specialUse === '\\All')?.path;
       if (!mailbox) throw new HttpError(503, `${label(a)} doesn't show All Mail over IMAP: enable "Show in IMAP" for it in Gmail's label settings, or name a mailbox`);
     }
+    const use = SPECIAL.get(mailbox?.toLowerCase() ?? '');
+    if (use) mailbox = (await client.list()).find((m) => m.specialUse === use && !m.flags.has('\\Noselect'))?.path ?? mailbox;
     const box = mailbox ?? 'INBOX';
     return inMailbox(client, box, () => fn(client, box));
   });
@@ -173,7 +178,7 @@ export async function searchMail(q: Query) {
   });
 }
 
-const PART = /^[1-9]\d{0,3}(?:\.[1-9]\d{0,3}){0,15}$/;
+export const PART = /^[1-9]\d{0,3}(?:\.[1-9]\d{0,3}){0,15}$/;
 const MAX_REFS = 24;
 
 function* attachmentNodes(node?: MessageStructureObject, part = '1'): Generator<{ part: string; node: MessageStructureObject }> {
@@ -260,6 +265,11 @@ export async function readMailAttachment(q: Query) {
   const id = param(q, 'id') ?? '';
   const part = param(q, 'part') ?? '';
   const vision = attachmentVision(param(q, 'vision'));
+  const result = await mailOriginal(id, part);
+  return 'status' in result ? result : extractAttachment(result.info, result.bytes, vision);
+}
+
+export async function mailOriginal(id: string, part: string) {
   const parsed = splitMailId(id);
   if (!parsed || id.length > 220 || /[,\p{Cc}]/u.test(id) || ('uid' in parsed && (parsed.uid < 1 || parsed.uid > 0xffffffff))) {
     throw new HttpError(400, 'id must be a message id returned by the mail search');
@@ -310,6 +320,5 @@ export async function readMailAttachment(q: Query) {
   };
   if ('uid' in parsed) await withMailbox(acct, parsed.mailbox, (client, box) => read(client, box, [parsed.uid]));
   else await inGmailMessages(acct, [parsed.gmailId], read);
-  const { result } = state;
-  return 'status' in result ? result : extractAttachment(result.info, result.bytes, vision);
+  return state.result;
 }

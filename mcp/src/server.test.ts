@@ -90,7 +90,7 @@ const READ_TOOLS = [
   'calendar_events', 'mail_read', 'mail_read_attachment', 'mail_search', 'reminders_list',
   'whatsapp_context', 'whatsapp_find_chat', 'whatsapp_find_contact', 'whatsapp_read_attachment', 'whatsapp_search', 'whatsapp_stats',
 ];
-const WRITE_TOOLS = ['event_create', 'event_delete', 'event_update', 'reminder_complete', 'reminder_create', 'reminder_delete', 'reminder_update'];
+const WRITE_TOOLS = ['mail_create_draft', 'event_create', 'event_delete', 'event_update', 'reminder_complete', 'reminder_create', 'reminder_delete', 'reminder_update'];
 
 test('MCP initializes and advertises its read-only and write tools', async () => {
   const init = await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } });
@@ -245,7 +245,7 @@ test('authentication, Host and Origin guards apply before dispatch', async () =>
 });
 
 test('oversized requests are rejected before dispatch', async () => {
-  const response = await post({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { text: 'x'.repeat(20_000) } });
+  const response = await post({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { text: 'x'.repeat(70_000) } });
   assert.equal(response.status, 413);
   assert.equal(calls.length, 0);
 });
@@ -362,4 +362,25 @@ test('upstream errors give recovery advice without upstream text or credentials'
     assert.match(text, advice);
     assert.ok(!text.includes(apiToken) && !text.includes(mcpToken));
   }
+});
+
+test('draft write forwards only original references and requires its own scope', async () => {
+  const args = { reply_to_id: 'INBOX:42', body: 'Thank you', attachments: [
+    { kind: 'whatsapp', id: '12' }, { kind: 'mail', id: 'work#123', part: '2' },
+  ] };
+  for (const extra of [{ to: 'other@example.invalid' }, { attachments: [{ kind: 'whatsapp', id: '1', path: '/tmp/x' }] },
+    { attachments: [{ url: 'https://example.invalid' }] }, { body: ' ' }]) await call('mail_create_draft', { ...args, ...extra });
+  assert.equal(calls.length, 0);
+  mode = 'failure';
+  const reply = await call('mail_create_draft', args);
+  assert.match(JSON.stringify(reply.result.content), /403.*mail\.drafts/);
+  assert.equal(calls[0].method, 'POST');
+  assert.equal(calls[0].path, '/mail/drafts');
+  assert.deepEqual(JSON.parse(calls[0].body!), args);
+  // the longest body the API takes fits the request limit, accents included; one character more is refused here
+  const long = { reply_to_id: 'INBOX:42', body: 'è'.repeat(16000) };
+  await call('mail_create_draft', long);
+  assert.deepEqual(JSON.parse(calls[1].body!), long);
+  await call('mail_create_draft', { ...long, body: long.body + 'è' });
+  assert.equal(calls.length, 2);
 });

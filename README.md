@@ -10,7 +10,7 @@ The backend of a private assistant: an archive of a WhatsApp account, an HTTP AP
 | [`api/`](api) | Message search, conversation context, counts, chats, contacts, iCloud and Gmail mail, iCloud and Radicale calendars, and Radicale to-dos over HTTP, behind scoped bearer tokens | `ghcr.io/sibest19/alfred-api` |
 | [`transcriber/`](transcriber) | Speech-to-text (Parakeet Ultra, ONNX) on an Intel GPU or the CPU; voice notes become searchable text | `ghcr.io/sibest19/alfred-transcriber` |
 | [`db/`](db) | Shared Postgres client and the schema migrations (applied by `ingest`) | |
-| [`mcp/`](mcp) | Scoped WhatsApp, mail, calendar and to-do tools for Hermes and other MCP clients (archive and mail read-only), over the HTTP API | `ghcr.io/sibest19/alfred-mcp` |
+| [`mcp/`](mcp) | Scoped WhatsApp, mail, calendar and to-do tools for Hermes and other MCP clients (read-only archive and draft-only mail writes), over the HTTP API | `ghcr.io/sibest19/alfred-mcp` |
 | [`sandbox/`](sandbox) | Where Alfred's shell runs: Hermes's terminal, file and code tools reach it over SSH, with no credentials, privileges or route to the archive (see its README for what Hermes copies there) | `ghcr.io/sibest19/alfred-sandbox` |
 | [`hermes/`](hermes) | Hermes Agent with the pinned Honcho memory provider, its entrypoint is the Hermes CLI (not s6), so it runs as any UID with a read-only root | `ghcr.io/sibest19/alfred-hermes` |
 | [`honcho/`](honcho) | Hermes's memory: a self-hosted Honcho server with its model on OpenRouter, Hermes's settings for it and backup, checked offline by `honcho/check.sh` | `ghcr.io/plastic-labs/honcho` (upstream) |

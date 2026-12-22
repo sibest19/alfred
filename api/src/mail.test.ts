@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { ImapFlow, type MessageStructureObject } from 'imapflow';
 import { MAX_ATTACHMENT_BYTES } from './attachments.js';
 import { config, parseGmailAccounts } from './config.js';
-import { readMail, readMailAttachment, splitMailId } from './mail.js';
+import { readMail, readMailAttachment, searchMail, splitMailId } from './mail.js';
 
 test('Gmail ids and iCloud ids never collide; legacy iCloud ids keep their meaning', () => {
   assert.deepEqual(splitMailId('INBOX:4521'), { name: 'icloud', mailbox: 'INBOX', uid: 4521 });
@@ -128,6 +128,28 @@ test('iCloud and Gmail find MIME parts outside the message prefix and read only 
   } finally {
     Object.assign(config.icloud, saved);
     if (savedGmail) config.gmail.fixture = savedGmail;
+    else delete config.gmail.fixture;
+  }
+});
+
+test('sent and drafts name the account\'s own folders in any language; other names are taken as given', async ({ mock }) => {
+  const saved = config.gmail.fixture;
+  config.gmail.fixture = { user: 'fixture@example.invalid', password: 'synthetic-password' };
+  try {
+    mock.method(ImapFlow.prototype, 'connect', async () => {});
+    mock.method(ImapFlow.prototype, 'logout', async () => {});
+    mock.method(ImapFlow.prototype, 'list', async () => [
+      { path: 'Old/Drafts', flags: new Set(['\\Noselect']), specialUse: '\\Drafts' },
+      { path: '[Gmail]/Bozze', flags: new Set(), specialUse: '\\Drafts' },
+      { path: '[Gmail]/Posta inviata', flags: new Set(), specialUse: '\\Sent' },
+    ]);
+    mock.method(ImapFlow.prototype, 'getMailboxLock', async (path: string) => ({ path, release() {} }));
+    mock.method(ImapFlow.prototype, 'search', async () => []);
+    for (const [mailbox, path] of [['drafts', '[Gmail]/Bozze'], ['Sent', '[Gmail]/Posta inviata'], ['Receipts', 'Receipts']]) {
+      assert.equal((await searchMail(new URLSearchParams({ account: 'fixture', mailbox }))).mailbox, path);
+    }
+  } finally {
+    if (saved) config.gmail.fixture = saved;
     else delete config.gmail.fixture;
   }
 });
