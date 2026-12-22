@@ -78,6 +78,9 @@ async function inMailbox<T>(client: ImapFlow, mailbox: string, fn: () => Promise
   }
 }
 
+// The account's own Sent and Drafts folders, whatever the provider or its language calls them
+const SPECIAL = new Map([['sent', '\\Sent'], ['drafts', '\\Drafts']]);
+
 // mailbox undefined: Gmail's All Mail (what Gmail's own search covers), iCloud's INBOX
 export async function withMailbox<T>(a: Account, mailbox: string | undefined, fn: (client: ImapFlow, mailbox: string) => Promise<T>): Promise<T> {
   return withClient(a, async (client) => {
@@ -85,6 +88,8 @@ export async function withMailbox<T>(a: Account, mailbox: string | undefined, fn
       mailbox = (await client.list()).find((m) => m.specialUse === '\\All')?.path;
       if (!mailbox) throw new HttpError(503, `${label(a)} doesn't show All Mail over IMAP: enable "Show in IMAP" for it in Gmail's label settings, or name a mailbox`);
     }
+    const use = SPECIAL.get(mailbox?.toLowerCase() ?? '');
+    if (use) mailbox = (await client.list()).find((m) => m.specialUse === use && !m.flags.has('\\Noselect'))?.path ?? mailbox;
     const box = mailbox ?? 'INBOX';
     return inMailbox(client, box, () => fn(client, box));
   });
