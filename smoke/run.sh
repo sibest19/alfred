@@ -126,9 +126,11 @@ done
 for path in /mail /mail/read '/mail/attachment?id=INBOX:1&part=2' /calendar/events /todos; do
   expect_status 403 GET "$path" smoke-reader-0123456789
 done
-for path in /calendar/events /todos /todos/01234567/done; do
+for path in /mail/drafts /calendar/events /todos /todos/01234567/done; do
   expect_status 403 POST "$path" smoke-reader-0123456789
 done
+# Reading mail does not permit saving drafts
+expect_status 403 POST /mail/drafts smoke-writer-0123456789
 for path in /calendar/events/01234567 /todos/01234567; do
   expect_status 403 PATCH "$path" smoke-reader-0123456789
   expect_status 403 DELETE "$path" smoke-reader-0123456789

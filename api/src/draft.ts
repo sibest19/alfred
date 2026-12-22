@@ -44,6 +44,8 @@ export async function createDraft(input: unknown, store = ledger, whatsapp = arc
   const source = splitMailId(reply_to_id)!;
   if ('mailbox' in source && source.mailbox !== 'INBOX') throw new HttpError(400, 'reply requires INBOX');
   const acct = account(source.name);
+  // the draft's From and Message-ID need a full address; a bare login name can't provide one
+  if (!z.email().safeParse(acct.user).success) throw new HttpError(503, 'drafts need the account user to be its full mail address');
   return withMailbox(acct, 'INBOX', async (client) => {
     const uids = 'uid' in source ? [source.uid] : await client.search({ emailId: source.gmailId }, { uid: true });
     if (!uids || uids.length !== 1) throw new HttpError(404, 'missing inbox message');
@@ -63,7 +65,7 @@ export async function createDraft(input: unknown, store = ledger, whatsapp = arc
     const id = mail.messageId;
     if (count('from') !== 1 || count('reply-to') > 1 || count('message-id') !== 1 ||
         from?.length !== 1 || !z.email().safeParse(from[0].address).success ||
-        reply?.length !== 1 || !to || !z.email().safeParse(to).success || !z.email().safeParse(acct.user).success ||
+        reply?.length !== 1 || !to || !z.email().safeParse(to).success ||
         [from[0].address, to].some((a) => a?.toLowerCase() === acct.user.toLowerCase()) ||
         !id || !messageId.test(id)) throw new HttpError(400, 'unsafe reply address or thread');
     const boxes = (await client.list()).filter((b) => b.specialUse === '\\Drafts' && !b.flags.has('\\Noselect'));
@@ -82,9 +84,11 @@ export async function createDraft(input: unknown, store = ledger, whatsapp = arc
     const parent = hash([acct.user.toLowerCase(), id]);
     const raw = await new MailComposer({
       from: acct.user, to, subject: /^re:/i.test(subject) ? subject : 'Re: ' + subject,
-      messageId: '<' + parent + '@draft.invalid>', inReplyTo: id, references: [...references, id],
+      messageId: '<' + parent + '@' + acct.user.split('@').pop() + '>', inReplyTo: id, references: [...references, id],
       text: body, attachments: files, disableFileAccess: true, disableUrlAccess: true,
     }).compile().build();
+    // Attachments came over other connections: a session that died meanwhile must fail here, before the reservation.
+    await client.noop();
     const fresh = await store.reserve(parent, hash([parsed.data, to, files.map((f) => createHash('sha256').update(f.content).digest('hex'))]));
     if (fresh) {
       try {

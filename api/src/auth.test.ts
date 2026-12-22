@@ -29,6 +29,9 @@ test('separate callers receive only their own explicit scopes', () => {
   assert.equal(authorize('Bearer ' + calendar)?.scopes.has('calendar.delete'), false);
   assert.equal(authorize('Bearer ' + calendar)?.scopes.has('archive.read'), false);
   assert.equal(authorize('Bearer ' + reader)?.scopes.has('calendar.read'), false);
+  // reading mail never implies saving drafts
+  const mail = createAuthorizer(JSON.stringify({ hermes: { token: reader, scopes: ['archive.read', 'mail.read'] } }));
+  assert.equal(mail('Bearer ' + reader)?.scopes.has('mail.drafts'), false);
 });
 
 test('absent, wrong, partial and retired credentials never authenticate', () => {
