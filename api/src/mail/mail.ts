@@ -4,10 +4,10 @@
 // Each answer carries `text`, the same as lines for a prompt, so an agent's tool can pass on that alone.
 import { ImapFlow, type FetchMessageObject, type MessageAddressObject, type MessageStructureObject, type SearchObject } from 'imapflow';
 import { simpleParser, type AddressObject } from 'mailparser';
-import { attachmentInfo, attachmentVision, extractAttachment, MAX_ATTACHMENT_BYTES, unavailable } from './attachments.js';
-import { dayAfter, wall, weekday, when } from './clock.js';
-import { config } from './config.js';
-import { HttpError, intParam, param, type Query } from './http.js';
+import { attachmentInfo, attachmentVision, extractAttachment, MAX_ATTACHMENT_BYTES, unavailable } from '../attachments.js';
+import { dayAfter, wall, weekday, when } from '../clock.js';
+import { config } from '../config.js';
+import { clip, HttpError, intParam, param, type Query } from '../http.js';
 
 const SNIPPET = 200;
 const MAX_BODY = 8000;
@@ -125,7 +125,6 @@ const address = (list?: MessageAddressObject[]) =>
 const parsedAddress = (v?: AddressObject | AddressObject[]) =>
   (Array.isArray(v) ? v : v ? [v] : []).flatMap((a) => a.value).map((a) => (a.name ? `${a.name} <${unrelay(a.address ?? '')}>` : unrelay(a.address ?? ''))).join(', ');
 const squash = (s: string) => s.replace(/\s+/g, ' ').trim();
-const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}…` : s);
 const time = (d: Date | string | undefined) => (d ? `${weekday(new Date(d))} ${wall(new Date(d))}` : '');
 
 /** GET /mail: a mailbox's messages, newest first, by words, sender, subject, period or unread. */

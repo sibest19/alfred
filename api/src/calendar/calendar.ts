@@ -5,9 +5,9 @@
 import { createHash, randomUUID } from 'node:crypto';
 import ICAL from 'ical.js';
 import { createDAVClient, type DAVCalendar, type DAVCalendarObject } from 'tsdav';
-import { day, dayAfter, fromWall, wall, wallMs, weekday, when, type When } from './clock.js';
-import { config } from './config.js';
-import { HttpError, param, text, tz, type Query } from './http.js';
+import { day, dayAfter, fromWall, wall, wallMs, weekday, when, type When } from '../clock.js';
+import { config } from '../config.js';
+import { clip, fold, HttpError, oneLine, param, text, tz, type Query } from '../http.js';
 import { collectionNames, nameIn, radicale, radicaleConfigured, type Dav } from './radicale.js';
 
 const DEFAULT_DAYS = 7;
@@ -147,9 +147,6 @@ export function occurrences(event: ICAL.Event, from: Date, to: Date): Occurrence
 }
 
 const str = (v: unknown) => (typeof v === 'string' ? v : v == null ? '' : String(v));
-// one line per event: a place or notes written over several lines become one
-const oneLine = (v: unknown) => str(v).split(/\s*\n\s*/).filter(Boolean).join(', ').replace(/[ \t]+/g, ' ').trim();
-const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}…` : s);
 
 /** The minutes before the start at which the event's alarms ring (negative: after it); ones at a fixed time or from the end are left out. */
 function alertsOf(vevent: ICAL.Component): number[] {
@@ -194,8 +191,6 @@ export function line(e: View): string {
     e.alerts.length > 0 && `alerts ${e.alerts.map(minutesText).join(', ')}`, e.notes && `notes: ${e.notes}`]
     .filter(Boolean).join(' | ');
 }
-
-const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 /** GET /calendar/events: the events of a period (from, to; a week from today by default), by words and calendar. */
 export async function listEvents(q: Query) {

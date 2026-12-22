@@ -1,9 +1,9 @@
 // Read-only queries over the WhatsApp archive.
 import { sql } from '@alfred/db';
 import { archiveFile } from './archive-file.js';
-import { attachmentInfo, attachmentVision, extractAttachment, unavailable } from './attachments.js';
-import { config } from './config.js';
-import { and, like, intParam, oneOf, param, timeBound, tsQuery, tz, HttpError, type Fragment, type Query } from './http.js';
+import { attachmentInfo, attachmentVision, extractAttachment, unavailable } from '../attachments.js';
+import { config } from '../config.js';
+import { and, like, intParam, oneOf, param, timeBound, tsQuery, tz, HttpError, type Fragment, type Query } from '../http.js';
 
 const MESSAGE_KINDS = ['text', 'image', 'video', 'audio', 'document', 'sticker', 'other'] as const;
 

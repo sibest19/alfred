@@ -4,10 +4,10 @@ import { test, type TestContext } from 'node:test';
 import { Readable } from 'node:stream';
 import { ImapFlow } from 'imapflow';
 import { simpleParser, type AddressObject } from 'mailparser';
-import { attachmentInfo, MAX_ATTACHMENT_BYTES, unavailable } from './attachments.js';
-import { config } from './config.js';
+import { attachmentInfo, MAX_ATTACHMENT_BYTES, unavailable } from '../attachments.js';
+import { config } from '../config.js';
 import { createDraft } from './draft.js';
-import { HttpError } from './http.js';
+import { HttpError } from '../http.js';
 
 const input = { reply_to_id: 'INBOX:42', body: 'Hello 🌍\nSecond line' };
 const wa = { kind: 'whatsapp' as const, id: '1' };

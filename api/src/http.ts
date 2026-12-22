@@ -86,5 +86,11 @@ export async function readJson(req: IncomingMessage): Promise<Record<string, unk
   throw new HttpError(400, 'body must be a JSON object');
 }
 
+export const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}…` : s);
+/** Text written over several lines as one. */
+export const oneLine = (v: unknown) => text(v).split(/\s*\n\s*/).filter(Boolean).join(', ').replace(/[ \t]+/g, ' ').trim();
+/** Lower case without accents, for matching words. */
+export const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
 export const text = (v: unknown) => (typeof v === 'string' ? v.trim() : v == null ? '' : String(v).trim());
 

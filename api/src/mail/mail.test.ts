@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { Readable } from 'node:stream';
 import { test } from 'node:test';
 import { ImapFlow, type MessageStructureObject } from 'imapflow';
-import { MAX_ATTACHMENT_BYTES } from './attachments.js';
-import { config, parseGmailAccounts } from './config.js';
+import { MAX_ATTACHMENT_BYTES } from '../attachments.js';
+import { config, parseGmailAccounts } from '../config.js';
 import { readMail, readMailAttachment, searchMail, splitMailId } from './mail.js';
 
 test('Gmail ids and iCloud ids never collide; legacy iCloud ids keep their meaning', () => {
