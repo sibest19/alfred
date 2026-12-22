@@ -21,7 +21,7 @@ WHERE search @@ websearch_to_tsquery('simple', 'cena') AND sent_at > now() - int
 ORDER BY sent_at;
 ```
 
-Migration `009` stores only draft reservation hashes, timestamps and completion flags. The API can insert reservations and update the saved flag. Keep this table during rollback and restore it with the archive.
+Migration `009` stores only draft reservation hashes, timestamps and completion flags. The API inserts reservations, updates them and deletes those whose save the mail server refused. Keep this table during rollback and restore it with the archive.
 
 Roles: `archive_reader` (SELECT on everything except `wa_auth`) for direct read-only logins, `api_access` (archive_reader; created by `003`) for the API's login.
 

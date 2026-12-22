@@ -88,11 +88,18 @@ Success (200) returns `status: saved`, `replayed`, `reply_to_id`, `account` and 
 | 400 | Invalid body or references, a message outside INBOX, a draft or sent message, an ambiguous or unsafe sender, Reply-To or Message-ID, an attachment that is unavailable, empty or over the limit |
 | 403 | The token lacks `mail.drafts` |
 | 404 | The message is not in INBOX (any more) |
-| 409 | A draft for this message is pending, uncertain, or was saved from a different request |
-| 502 | The APPEND got no clear answer: the draft may or may not exist |
-| 503 | The account is not configured, or has no unique Drafts folder |
+| 409 | A different draft was already saved for this message. Final: it is not replaced |
+| 502 | The APPEND got no clear answer: the draft may or may not exist. Retry the same request after a minute |
+| 503 | Nothing was saved: the mail server refused the APPEND, another save of this draft is in progress, the account is not configured or has no unique Drafts folder. Retry later |
 
-One reservation per account and parent Message-ID is committed before the APPEND and survives restart and draft deletion: each received message gets at most one draft, and a deleted draft is not written again. Identical retries with available sources report the prior save (`replayed: true`). A different request for the same message, and any request while another is still saving, return 409. After a 502 every further attempt returns 409: look in Drafts for Message-ID `<parent_hash@domain>` (the hash in `mail_drafts`, the domain of the account's address), then, with the API stopped or the scope withdrawn, set `saved` on that row if the draft is there or delete the row (as the database owner) if it is not. Preserve the ledger across rollback and reconcile restored backups with provider state before enabling writes.
+One reservation per account and parent Message-ID is committed before the APPEND, so each received message gets at most one draft and no failure needs a hand on the database:
+
+- A refused APPEND (a tagged NO or BAD, a size limit, a session that was not usable) releases the reservation: the next request saves normally, with any body.
+- After an unclear APPEND, the next request, from 30 seconds later, first searches Drafts for the draft's Message-ID, `<parent_hash@domain>` (the hash in `mail_drafts`, the domain of the account's address). Found: the reservation is marked saved and the answer is `replayed: true` (409 if the request differs from the one that wrote it). Not found: the draft is appended. A search that gets no usable answer decides nothing (502 again).
+- A reservation left unsaved for five minutes, by a process that stopped mid-save, is handled the same way. Until then other requests for that message get 503, which is what keeps two concurrent calls from both appending.
+- Identical retries of a saved draft report the prior save (`replayed: true`), also after the owner deleted or sent it: a saved draft is never written again.
+
+A draft the owner edits may get a new Message-ID from the mail client; if that happens while its save is still unconfirmed, the check does not find it and a second draft is appended. Preserve the ledger across rollback and restores.
 
 ## Attachments
 
