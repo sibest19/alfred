@@ -9,7 +9,7 @@ Read-only tools: `whatsapp_search`, `whatsapp_context`, `whatsapp_read_attachmen
 `whatsapp_stats`, `whatsapp_find_chat`, `whatsapp_find_contact` (scope `archive.read`),
 `mail_search`, `mail_read`, `mail_read_attachment` (iCloud Mail and Gmail accounts, `mail.read`), `calendar_events` (iCloud's and
 Radicale's calendars, `calendar.read`) and `reminders_list` (Radicale's to-dos, `todos.read`).
-Write tools: `event_create`, `event_update`, `event_delete` (`calendar.create`, `.update`,
+Write tools: `mail_create_draft` ([unsent reply](../api/README.md#reply-drafts), `mail.drafts`), `event_create`, `event_update`, `event_delete` (`calendar.create`, `.update`,
 `.delete`) and `reminder_create`, `reminder_update`, `reminder_complete`, `reminder_delete`
 (`todos.manage`). All call fixed routes on Alfred's API; its credential needs the
 scopes of the tools the client should be able to use, and a missing scope is a 403
@@ -17,6 +17,8 @@ the tool reports. No SQL access, generic URLs or filesystem tools.
 For scheduled runs that report what is new, `whatsapp_search` takes the API's poller
 cursor `after_id` (messages archived after the highest id a previous search returned) and
 `mail_search` a `from` date.
+
+For unattended reply preparation, use a dedicated trusted adapter credential with only the required reads and `mail.drafts`. Allow that tool specifically in the scheduled client, keeping other write approvals intact. Set the client timeout above 90 seconds. The 16 KiB MCP envelope limit also applies to drafts.
 
 ## Credentials and configuration
 
@@ -55,7 +57,7 @@ discovery, header validation and stateless error behavior. Legacy HTTP+SSE and
 sessionful GET/DELETE transports are not provided.
 
 Input schemas reject unknown fields and bound search/context sizes. Upstream
-requests time out after 15 seconds; replies are capped at 256 KiB and MCP request
+requests time out after 15 seconds (90 for drafts); replies are capped at 256 KiB and MCP request
 bodies at 16 KiB. Failures become tool errors without raw upstream error text or
 retrying. Archived messages remain untrusted reference data.
 The attachment tools read one PDF, invite or image (see the API's

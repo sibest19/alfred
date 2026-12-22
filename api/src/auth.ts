@@ -1,7 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 
 export const SCOPES = [
-  'archive.read', 'mail.read',
+  'archive.read', 'mail.read', 'mail.drafts',
   'calendar.read', 'calendar.create', 'calendar.update', 'calendar.delete', 'todos.read', 'todos.manage',
 ] as const;
 export type Scope = typeof SCOPES[number];

@@ -19,7 +19,7 @@ export async function archiveFile(directory: string, path: string): Promise<{ by
   try {
     const root = await realpath(directory);
     if (root === sep) return { reason: 'media_mount_unavailable' };
-    const mounts = (await readFile('/proc/self/mountinfo', 'utf8')).split('\n').map((line) => line.split(' '));
+    const mounts = (await readFile('/proc/self/mountinfo', 'utf8').catch(() => '')).split('\n').map((line) => line.split(' '));
     const readOnlyMountIds = mounts.filter((fields) =>
       fields[4] && decodeMountPath(fields[4]) === root && fields[5]?.split(',').includes('ro')).map((fields) => fields[0]);
     if (!readOnlyMountIds.length) return { reason: 'media_mount_unavailable' };

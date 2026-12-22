@@ -1,6 +1,6 @@
 # api
 
-Serves the archive over HTTP, for an agent that shouldn't hold database credentials, and the user's iCloud Mail and Calendar, Gmail accounts and a Radicale (CalDAV) server's calendars and to-do lists. It reads the archive and the mail, and writes only calendar events and to-dos; it runs apart from the ingester, so a restart never touches the WhatsApp session. Image `ghcr.io/sibest19/alfred-api:<version>`. Every request except `/health` needs a scoped bearer credential. Dates without an offset are read and shown in `TZ`.
+Serves the archive over HTTP, for an agent that shouldn't hold database credentials, and the user's iCloud Mail and Calendar, Gmail accounts and a Radicale (CalDAV) server's calendars and to-do lists. It reads the archive and the mail, and writes only unsent replies, calendar events and to-dos; it runs apart from the ingester, so a restart never touches the WhatsApp session. Image `ghcr.io/sibest19/alfred-api:<version>`. Every request except `/health` needs a scoped bearer credential. Dates without an offset are read and shown in `TZ`.
 
 ## Scoped credentials
 
@@ -21,6 +21,7 @@ unknown route `404`.
 | Scope | Operations |
 |---|---|
 | `archive.read` | GET messages, message context and attachments, stats, chats and contacts |
+| `mail.drafts` | Save an unsent reply, including original archive or mail attachments |
 | `mail.read` | Search/read iCloud and Gmail mail and their attachments |
 | `calendar.read` | List calendar events |
 | `calendar.create`, `calendar.update`, `calendar.delete` | The corresponding calendar write |
@@ -54,6 +55,7 @@ ALTER ROLE assistant_api SET statement_timeout = '15s';
 | `GET /chats` | chats by name (`q`), most recent first |
 | `GET /contacts` | contacts by name or number (`q`), with their phone number |
 | `GET /mail` | Mail, newest first: `account` (`icloud` by default, or a name from `GMAIL_ACCOUNTS`), `q` (words in the headers and body; Gmail search syntax for a Gmail account), `sender`, `subject`, `unread=true`, `from`/`to` (as for `/messages`), `mailbox` (iCloud `INBOX` or Gmail's All Mail by default, which must be shown in IMAP; a wrong name lists the others), `limit` (20, max 50); each with an `id` like `INBOX:4521` (Gmail: `<account>#<message id>`, the same in every label) and a snippet |
+| `POST /mail/drafts` | Save a [reply draft](#reply-drafts) |
 | `GET /mail/read` | `ids` (up to 10, comma-separated): the messages in full (body text, recipients, attachment names and `attachment_refs`: MIME `part`, name, type, `inline`, up to 24 per mail). Mailboxes are opened read only: nothing is marked as seen |
 | `GET /mail/attachment` | `id` (from `/mail`), `part` (from `attachment_refs`), `vision=true` (optional): one attachment's content (see [Attachments](#attachments)); only that part is downloaded |
 | `GET /calendar/events` | Events of a period in iCloud's and Radicale's calendars (one list of names; with a server down, the others' events and a note that names may change when it is back; creating an event needs every server), repeating ones expanded into occurrences: `from` (today), `to` (a week later; a bare date includes that day; at most 366 days), `q` (words in the title, place or notes), `calendar` (a name); with the calendars' names |
@@ -68,6 +70,18 @@ ALTER ROLE assistant_api SET statement_timeout = '15s';
 | `GET /health` | `200` while the database answers |
 
 Stubs (group events) and undecryptable messages are left out of the message endpoints.
+
+## Reply drafts
+
+Apply ingest migration `009` before enabling the API scope. Grant `mail.drafts` only to a trusted caller authorized to copy original WhatsApp and mail files into any configured mailbox, including across accounts. This scope alone permits those copies. There is no send route.
+
+```json
+{"reply_to_id":"INBOX:42","body":"Thank you.","attachments":[{"kind":"whatsapp","id":"123"},{"kind":"mail","id":"work#456","part":"2"}]}
+```
+
+Use a received INBOX message (Gmail also accepts its usual account ID), plain text up to 16,000 characters and optionally up to five original files totaling 8 MiB. The API requires a complete header within 64 KiB, one From address, a valid Message-ID and a unique IMAP Drafts folder. It replies to the single Reply-To address when present, otherwise From. Review recipients and files before sending manually. No caller-supplied headers, paths or URLs are accepted.
+
+Success returns `status: saved`, `replayed`, `reply_to_id`, `account` and `mailbox`. One reservation per account and parent Message-ID survives restart and draft deletion. Identical retries with available sources report the prior save. Changed or pending requests return 409. After an uncertain APPEND, inspect Drafts for Message-ID `<parent_hash@draft.invalid>` using the hash in `mail_drafts`. Reconcile pending records manually only after the operation has stopped. Preserve the ledger across rollback and reconcile restored backups with provider state before enabling writes.
 
 ## Attachments
 

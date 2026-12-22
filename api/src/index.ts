@@ -1,6 +1,6 @@
 // HTTP API over the archive, mail, calendars and to-dos, for an agent that shouldn't hold database credentials.
 // Its own service and container, so a restart never touches the WhatsApp session.
-// Read-only on the archive and on the mail; writes calendar events (iCloud, Radicale) and to-dos (Radicale). Every request but /health
+// Reads the archive, saves unsent mail drafts and writes calendar events (iCloud, Radicale) and to-dos (Radicale). Every request but /health
 // needs a configured bearer token and the route's scope.
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { pino } from 'pino';
@@ -10,6 +10,7 @@ import { createAuthorizer, type Scope } from './auth.js';
 import { createEvent, deleteEvent, listEvents, updateEvent } from './calendar.js';
 import { config } from './config.js';
 import { HttpError, readJson, tz, type Query } from './http.js';
+import { createDraft } from './draft.js';
 import { readMail, readMailAttachment, searchMail } from './mail.js';
 import { createTodo, deleteTodo, doneTodo, listTodos, updateTodo } from './todos.js';
 
@@ -31,6 +32,7 @@ const routes: [string, RegExp, Scope, Handler][] = [
   ['GET', /^\/stats$/, 'archive.read', (_r, q) => stats(q)],
   ['GET', /^\/chats$/, 'archive.read', (_r, q) => chats(q)],
   ['GET', /^\/contacts$/, 'archive.read', (_r, q) => contacts(q)],
+  ['POST', /^\/mail\/drafts$/, 'mail.drafts', async (r) => createDraft(await readJson(r))],
   ['GET', /^\/mail$/, 'mail.read', (_r, q) => searchMail(q)],
   ['GET', /^\/mail\/read$/, 'mail.read', (_r, q) => readMail(q)],
   ['GET', /^\/mail\/attachment$/, 'mail.read', (_r, q) => readMailAttachment(q)],

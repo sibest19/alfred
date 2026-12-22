@@ -56,6 +56,15 @@ echo 'ok: migration 008'
 
 dc exec -T postgres psql -v ON_ERROR_STOP=1 -U assistant -d assistant -q \
   -c "CREATE ROLE assistant_api LOGIN PASSWORD 'smoke' IN ROLE api_access"
+dc exec -T postgres psql -v ON_ERROR_STOP=1 -U assistant -d assistant -q <<'SQL'
+BEGIN;
+SET LOCAL ROLE api_access;
+INSERT INTO mail_drafts (parent_hash, request_hash) VALUES ('fixture', 'first');
+INSERT INTO mail_drafts (parent_hash, request_hash) VALUES ('fixture', 'second') ON CONFLICT DO NOTHING;
+UPDATE mail_drafts SET saved = true WHERE parent_hash = 'fixture';
+SELECT 1 / count(*) FROM mail_drafts WHERE parent_hash = 'fixture' AND request_hash = 'first' AND saved;
+ROLLBACK;
+SQL
 dc up -d api
 wait_for 30 'api healthy' curl -sf http://127.0.0.1:18081/health
 
@@ -173,7 +182,7 @@ async function rpc(method, params = {}, credential = token) {
 const init = await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'smoke', version: '1' } });
 assert.equal(init.result.protocolVersion, '2025-06-18');
 const list = await rpc('tools/list');
-assert.equal(list.result.tools.length, 18);
+assert.equal(list.result.tools.length, 19);
 for (const [name, args] of [
   ['whatsapp_search', { sender: 'me' }], ['whatsapp_stats', {}],
   ['whatsapp_find_chat', {}], ['whatsapp_find_contact', { q: 'smoke' }],
@@ -191,7 +200,7 @@ const gate = await rpc('tools/call', { name: 'whatsapp_read_attachment', argumen
 assert.deepEqual(gate.result.content.map((c) => c.type), ['text', 'image']);
 assert.equal(gate.result.content[1].mimeType, 'image/jpeg');
 // The smoke credential has only archive.read: mail, calendar and reminders stop at the API with advice naming the scope
-for (const [name, scope, args] of [['mail_search', 'mail.read', {}], ['calendar_events', 'calendar.read', {}],
+for (const [name, scope, args] of [['mail_create_draft', 'mail.drafts', { reply_to_id: 'INBOX:1', body: 'Test' }], ['mail_search', 'mail.read', {}], ['calendar_events', 'calendar.read', {}],
   ['reminders_list', 'todos.read', {}], ['reminder_create', 'todos.manage', { title: 'smoke' }]]) {
   const reply = await rpc('tools/call', { name, arguments: args });
   assert.equal(reply.result.isError, true);

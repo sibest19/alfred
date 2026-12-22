@@ -169,5 +169,5 @@ Before rolling back to an image without this setting, move these restrictions to
 Writes are refused unless approved earlier: `approvals.cron_mode` (`deny` by default) refuses flagged commands, and
 a write tool on a `trust: untrusted` MCP server needs an approval nobody is there to give, except for a tool approved
 "always" in a chat (kept in `command_allowlist`, which scheduled runs honour too) or with `approvals.mode: off`
-([MCP-05](../mcp/GAPS.md)). Answer write prompts with "once" or "session" to keep scheduled runs read-only. [`check.sh`](check.sh) runs the ingest script through Hermes's job runner against a stand-in
+([MCP-05](../mcp/GAPS.md)). Answer write prompts with "once" or "session" to keep scheduled runs read-only. To let a scheduled check save reply drafts unattended, approve only `mail_create_draft` "always" (it never sends; see [reply drafts](../api/README.md#reply-drafts)) and give its MCP server a per-call timeout above 90 seconds. [`check.sh`](check.sh) runs the ingest script through Hermes's job runner against a stand-in
 `/health`, and checks that the scheduler resolves such a toolset list to the MCP server's tools only.
