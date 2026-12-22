@@ -1,7 +1,7 @@
 # MCP gaps and deployment gates
 
 Tracked after reviewing the [MCP best-practices checklist](https://modelcontextprotocol.info/docs/best-practices/), 2026-11-11.
-Current adapter: dedicated private bearer token (MCP-02, intentional for a single internal client), read-only archive and mail scopes, calendar and to-do writes (MCP-05).
+Current adapter: dedicated private bearer token (MCP-02, intentional for a single internal client), read-only archive and mail scopes, unsent reply drafts (`mail.drafts`, never sent), calendar and to-do writes (MCP-05).
 
 | ID | Status | Gap | Acceptance evidence needed |
 |---|---|---|---|

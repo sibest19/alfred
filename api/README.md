@@ -54,7 +54,7 @@ ALTER ROLE assistant_api SET statement_timeout = '15s';
 | `GET /stats` | message counts with the `/messages` filters, `group_by` `chat` \| `sender` \| `day` \| `month` \| `kind`: the 100 biggest groups, or the latest 100 days or months; `total` counts them all |
 | `GET /chats` | chats by name (`q`), most recent first |
 | `GET /contacts` | contacts by name or number (`q`), with their phone number |
-| `GET /mail` | Mail, newest first: `account` (`icloud` by default, or a name from `GMAIL_ACCOUNTS`), `q` (words in the headers and body; Gmail search syntax for a Gmail account), `sender`, `subject`, `unread=true`, `from`/`to` (as for `/messages`), `mailbox` (iCloud `INBOX` or Gmail's All Mail by default, which must be shown in IMAP; a wrong name lists the others), `limit` (20, max 50); each with an `id` like `INBOX:4521` (Gmail: `<account>#<message id>`, the same in every label) and a snippet |
+| `GET /mail` | Mail, newest first: `account` (`icloud` by default, or a name from `GMAIL_ACCOUNTS`), `q` (words in the headers and body; Gmail search syntax for a Gmail account), `sender`, `subject`, `unread=true`, `from`/`to` (as for `/messages`), `mailbox` (iCloud `INBOX` or Gmail's All Mail by default, which must be shown in IMAP; `sent` and `drafts` are the account's own Sent and Drafts folders under any name; a wrong name lists the others), `limit` (20, max 50); each with an `id` like `INBOX:4521` (Gmail: `<account>#<message id>`, the same in every label) and a snippet |
 | `POST /mail/drafts` | Save a [reply draft](#reply-drafts) |
 | `GET /mail/read` | `ids` (up to 10, comma-separated): the messages in full (body text, recipients, attachment names and `attachment_refs`: MIME `part`, name, type, `inline`, up to 24 per mail). Mailboxes are opened read only: nothing is marked as seen |
 | `GET /mail/attachment` | `id` (from `/mail`), `part` (from `attachment_refs`), `vision=true` (optional): one attachment's content (see [Attachments](#attachments)); only that part is downloaded |
@@ -79,9 +79,20 @@ Apply ingest migration `009` before enabling the API scope. Grant `mail.drafts` 
 {"reply_to_id":"INBOX:42","body":"Thank you.","attachments":[{"kind":"whatsapp","id":"123"},{"kind":"mail","id":"work#456","part":"2"}]}
 ```
 
-Use a received INBOX message (Gmail also accepts its usual account ID), plain text up to 16,000 characters and optionally up to five original files totaling 8 MiB. The API requires a complete header within 64 KiB, one From address, a valid Message-ID and a unique IMAP Drafts folder. It replies to the single Reply-To address when present, otherwise From. Review recipients and files before sending manually. No caller-supplied headers, paths or URLs are accepted.
+Use a received INBOX message (Gmail also accepts its usual account ID), plain text up to 16,000 characters and optionally up to five original files totaling 8 MiB. The API requires a complete header within 64 KiB, one From address other than the account's own, a valid Message-ID and a unique IMAP Drafts folder. It replies to the single Reply-To address when present, otherwise From, never to Cc, and from the account's user, which must be a full mail address (a bare iCloud login name answers 503). The draft is appended with `\Draft` to the mailbox the provider marks as Drafts, and nowhere else. Review recipients and files before sending manually. No caller-supplied recipients, subject, headers, paths or URLs are accepted.
 
-Success returns `status: saved`, `replayed`, `reply_to_id`, `account` and `mailbox`. One reservation per account and parent Message-ID survives restart and draft deletion. Identical retries with available sources report the prior save. Changed or pending requests return 409. After an uncertain APPEND, inspect Drafts for Message-ID `<parent_hash@draft.invalid>` using the hash in `mail_drafts`. Reconcile pending records manually only after the operation has stopped. Preserve the ledger across rollback and reconcile restored backups with provider state before enabling writes.
+Success (200) returns `status: saved`, `replayed`, `reply_to_id`, `account` and `mailbox`. Errors are `{"error": "<text>"}`:
+
+| Status | When |
+|---|---|
+| 400 | Invalid body or references, a message outside INBOX, a draft or sent message, an ambiguous or unsafe sender, Reply-To or Message-ID, an attachment that is unavailable, empty or over the limit |
+| 403 | The token lacks `mail.drafts` |
+| 404 | The message is not in INBOX (any more) |
+| 409 | A draft for this message is pending, uncertain, or was saved from a different request |
+| 502 | The APPEND got no clear answer: the draft may or may not exist |
+| 503 | The account is not configured, or has no unique Drafts folder |
+
+One reservation per account and parent Message-ID is committed before the APPEND and survives restart and draft deletion: each received message gets at most one draft, and a deleted draft is not written again. Identical retries with available sources report the prior save (`replayed: true`). A different request for the same message, and any request while another is still saving, return 409. After a 502 every further attempt returns 409: look in Drafts for Message-ID `<parent_hash@domain>` (the hash in `mail_drafts`, the domain of the account's address), then, with the API stopped or the scope withdrawn, set `saved` on that row if the draft is there or delete the row (as the database owner) if it is not. Preserve the ledger across rollback and reconcile restored backups with provider state before enabling writes.
 
 ## Attachments
 

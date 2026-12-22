@@ -18,7 +18,7 @@ For scheduled runs that report what is new, `whatsapp_search` takes the API's po
 cursor `after_id` (messages archived after the highest id a previous search returned) and
 `mail_search` a `from` date.
 
-For unattended reply preparation, use a dedicated trusted adapter credential with only the required reads and `mail.drafts`. Allow that tool specifically in the scheduled client, keeping other write approvals intact. Set the client timeout above 90 seconds. The 16 KiB MCP envelope limit also applies to drafts.
+For unattended reply preparation, use a dedicated trusted adapter credential with only the required reads and `mail.drafts`. Allow that tool specifically in the scheduled client, keeping other write approvals intact. Set the client timeout above 90 seconds. Before drafting, the client can look for a reply the owner already wrote: `mail_search` takes `mailbox: sent` or `drafts` for the account's own folders, whatever the provider calls them.
 
 ## Credentials and configuration
 
@@ -27,7 +27,7 @@ Variables are listed in `env.example`. Keep real secrets outside Git:
 - `ALFRED_API_URL`: trusted API origin, default `http://alfred-api:8080`. No path,
   credentials, query or fragment. Redirects are refused.
 - `ALFRED_API_TOKEN`: dedicated scoped credential with only the scopes of the
-  tools to offer (`archive.read`; `mail.read`; `calendar.read` and the calendar write
+  tools to offer (`archive.read`; `mail.read`; `mail.drafts`; `calendar.read` and the calendar write
   scopes; `todos.read`, `todos.manage`), shared with no other caller.
 - `MCP_TOKEN`: a different secret presented by Hermes. Inbound credentials are
   never forwarded to Alfred. Both secrets need at least 16 bytes, no whitespace.
@@ -58,7 +58,7 @@ sessionful GET/DELETE transports are not provided.
 
 Input schemas reject unknown fields and bound search/context sizes. Upstream
 requests time out after 15 seconds (90 for drafts); replies are capped at 256 KiB and MCP request
-bodies at 16 KiB. Failures become tool errors without raw upstream error text or
+bodies at 64 KiB (the longest draft body fits). Failures become tool errors without raw upstream error text or
 retrying. Archived messages remain untrusted reference data.
 The attachment tools read one PDF, invite or image (see the API's
 [Attachments](../api/README.md#attachments)); their JSON escapes `<` and `>` so a file
