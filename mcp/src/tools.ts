@@ -40,7 +40,7 @@ export function createArchiveTools(config: Pick<Config, 'apiUrl' | 'apiToken' | 
     active++;
     const items = scope.startsWith('todos') ? 'reminders' : 'events';
     // a write that timed out or got no clear answer may still have been made: retrying could do it twice
-    const unknown = scope === 'mail.drafts' ? 'Check Drafts before retrying. The draft may already exist.'
+    const unknown = scope === 'mail.drafts' ? 'The draft may or may not have been saved. Retry the identical call after a minute: Drafts is checked first, so it cannot be saved twice.'
       : method === 'GET' ? undefined
       : 'The outcome is unknown: the change may already have been made. List the ' + items + ' and check before retrying.';
     try {
@@ -66,8 +66,9 @@ export function createArchiveTools(config: Pick<Config, 'apiUrl' | 'apiToken' | 
           404: scope.startsWith('todos') || scope.startsWith('calendar')
             ? 'Unknown or deleted id. List the ' + items + ' again and use an id from that listing.'
             : 'Archived message not found. Search again and use a message ID returned by the archive.',
-          409: scope === 'mail.drafts' ? 'Draft conflict or pending save. Check Drafts before continuing.' : 'Changed meanwhile on a phone. List the ' + items + ' again, check the change, then retry.',
+          409: scope === 'mail.drafts' ? 'A different draft was already saved for this mail. Do not retry; tell the owner it is in Drafts.' : 'Changed meanwhile on a phone. List the ' + items + ' again, check the change, then retry.',
           429: 'Archive is rate-limited. Wait before retrying.',
+          ...(scope === 'mail.drafts' ? { 503: 'Nothing was saved: the mail server refused, the account is unavailable or another save of this draft is in progress. Retry the identical call in a few minutes.' } : {} as Record<number, string>),
         };
         return failure('Alfred API returned HTTP ' + response.status + '. ' + (advice[response.status] ??
           (response.status >= 300 && response.status < 400

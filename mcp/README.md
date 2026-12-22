@@ -18,7 +18,7 @@ For scheduled runs that report what is new, `whatsapp_search` takes the API's po
 cursor `after_id` (messages archived after the highest id a previous search returned) and
 `mail_search` a `from` date.
 
-For unattended reply preparation, use a dedicated trusted adapter credential with only the required reads and `mail.drafts`. Allow that tool specifically in the scheduled client, keeping other write approvals intact. Set the client timeout above 90 seconds. Before drafting, the client can look for a reply the owner already wrote: `mail_search` takes `mailbox: sent` or `drafts` for the account's own folders, whatever the provider calls them.
+For unattended reply preparation, use a dedicated trusted adapter credential with only the required reads and `mail.drafts`. Allow that tool specifically in the scheduled client, keeping other write approvals intact. Set the client timeout above 90 seconds. A failed or unanswered `mail_create_draft` may be repeated unchanged after a minute: the API checks Drafts before writing again (only HTTP 409, a different draft already saved, is final). Before drafting, the client can look for a reply the owner already wrote: `mail_search` takes `mailbox: sent` or `drafts` for the account's own folders, whatever the provider calls them.
 
 ## Credentials and configuration
 
