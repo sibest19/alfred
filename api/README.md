@@ -2,6 +2,10 @@
 
 Serves the archive over HTTP, for an agent that shouldn't hold database credentials, and the user's iCloud Mail and Calendar, Gmail accounts and a Radicale (CalDAV) server's calendars and to-do lists. It reads the archive and the mail, and writes only unsent replies, calendar events and to-dos; it runs apart from the ingester, so a restart never touches the WhatsApp session. Image `ghcr.io/sibest19/alfred-api:<version>`. Every request except `/health` needs a scoped bearer credential. Dates without an offset are read and shown in `TZ`.
 
+## Layout
+
+`src/app.ts` lists every route with its method, path and scope, and `src/index.ts` only starts it. Each domain has its folder: `archive/` (the WhatsApp archive in Postgres), `mail/` (IMAP reading and reply drafts) and `calendar/` (CalDAV events and to-dos). What they share stays at the top: `auth.ts`, `http.ts`, `clock.ts`, `config.ts` and `attachments.ts`.
+
 ## Scoped credentials
 
 `API_SCOPED_TOKENS` (required) is a JSON object of named credentials, the API's only credentials, for example:
