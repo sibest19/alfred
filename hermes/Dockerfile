@@ -1,4 +1,5 @@
-# Hermes Agent with Plastic Labs' Honcho memory provider, which the official image lists as an external plugin.
+# Hermes Agent with Plastic Labs' Honcho memory provider and Nous Research's mobile app connector, which the official
+# image lists as external plugins.
 # The provider is pinned to a commit and archive hash, its SDK to a hash-locked requirements file, so nothing is
 # downloaded at runtime. The entrypoint runs Hermes's CLI directly instead of the inherited s6 /init, which only starts
 # as root or UID 10000: this image runs as any UID with a read-only root filesystem, with HERMES_HOME (/opt/data) as
@@ -8,8 +9,29 @@ FROM node:26-bookworm-slim@sha256:0042e17d232a87a2cd485be1da7900fca4d10a4ad11b29
 ADD --checksum=sha256:0aa21263ab3beb501bc023216c59682459199c91303f70d0ac57dfc456d8d12b https://api.github.com/repos/plastic-labs/honcho/tarball/894b88321872e01702a1aa638ddfdde6ad60f173 /tmp/honcho.tar.gz
 RUN mkdir /plugin && tar -xzf /tmp/honcho.tar.gz --strip-components=2 -C /plugin plastic-labs-honcho-894b883/hermes-plugin-honcho
 
-FROM nousresearch/hermes-agent:v1.0.8@sha256:9e2becbb852d515be0261ae813bffbfc5bd0389446e90e7518f93b4d58be90a0
+FROM nousresearch/hermes-agent:v1.0.8@sha256:9e2becbb852d515be0261ae813bffbfc5bd0389446e90e7518f93b4d58be90a0 AS hermes
+
+# The connector at the commit this Hermes release pins in its own plugin catalog, so the two always match
+FROM hermes AS connector
+RUN /opt/hermes/.venv/bin/python - <<'PY'
+import pathlib, re, shutil, subprocess
+from ruamel.yaml import YAML
+name = "hermes-mobile-app-connector"
+entry = YAML(typ="safe").load(pathlib.Path(f"/opt/hermes/plugin-catalog/{name}.yaml"))
+assert entry["repo"] == "https://github.com/NousResearch/hermes-official-plugins", entry["repo"]
+assert re.fullmatch("[0-9a-f]{40}", entry["sha"]), entry["sha"]
+def git(*args):
+    subprocess.run(["git", "-C", "/tmp/plugins", *args], check=True)
+subprocess.run(["git", "init", "-q", "/tmp/plugins"], check=True)
+git("fetch", "-q", "--depth", "1", entry["repo"], entry["sha"])
+git("checkout", "-q", "FETCH_HEAD")
+shutil.copytree(f"/tmp/plugins/{entry['subdir']}", "/connector", ignore=shutil.ignore_patterns("tests"))
+shutil.copy("/tmp/plugins/LICENSE", "/connector/LICENSE")
+PY
+
+FROM hermes
 COPY --from=plugin /plugin/ /opt/hermes/plugins/memory/honcho/
+COPY --from=connector /connector/ /opt/hermes/plugins/hermes-mobile-app-connector/
 # honcho-ai and nothing else: the rest of its dependency closure already ships in the Hermes venv
 COPY honcho.requirements.txt /tmp/honcho.requirements.txt
 RUN set -- /opt/hermes/tools/uv-*/uv; "$1" pip install --python /opt/hermes/.venv/bin/python --require-hashes --no-deps -r /tmp/honcho.requirements.txt \
