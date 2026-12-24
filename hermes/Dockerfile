@@ -58,13 +58,6 @@ source = path.read_text()
 old = '    user_disabled = parse_config_string_list(agent_cfg.get("disabled_toolsets"))'
 assert source.count(old) == 1, "Review the cron toolset policy against upstream"
 path.write_text(source.replace(old, old + '\n    user_disabled = [*user_disabled, *parse_config_string_list(cron_cfg.get("disabled_toolsets"))]'))
-# A recording sent from the Hermes apps arrives as an audio file, which Hermes hands to the agent untranscribed.
-# Treat it as a voice note, like Telegram's: plugins aren't told about app messages. Drop this once Hermes does it.
-path = Path("/opt/hermes/gateway/session_ingress_media.py")
-source = path.read_text()
-old = "        restored['message_type'] = MessageType.AUDIO\n"
-assert source.count(old) == 1, "Review how app audio attachments are restored upstream"
-path.write_text(source.replace(old, "        restored['message_type'] = MessageType.VOICE  # alfred: transcribe it\n"))
 PY
 # Alfred's own plugin (README.md, Alfred's plugin): off until `hermes plugins enable alfred`
 COPY plugin/ /opt/hermes/plugins/alfred/

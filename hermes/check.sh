@@ -130,7 +130,7 @@ PY'
 run -e HERMES_HOME=/opt/data -v "$(cd "$(dirname "$0")" && pwd)/plugin_test.py:/check/plugin_test.py:ro" \
   --entrypoint /opt/hermes/.venv/bin/python "$image" /check/plugin_test.py
 echo "ok: alfred feedback"
-# Voice messages (README.md): one sent from the apps reaches the agent as text, through the configured speech-to-text
+# Voice messages (README.md): Alfred's plugin adds the transcript of one sent from the iPhone app
 run -e HERMES_HOME=/opt/data -v "$(cd "$(dirname "$0")" && pwd)/voice_test.py:/check/voice_test.py:ro" \
   --entrypoint /opt/hermes/.venv/bin/python "$image" /check/voice_test.py
 # Phone notifications (README.md): the bundled connector pairs and pushes through a stand-in relay, with the preview
