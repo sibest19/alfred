@@ -5,6 +5,7 @@
 - Feedback on Telegram: a 👍 or 👎 reaction on one of Alfred's messages in the owner's private chat is recorded
   (feedback.py) and confirmed; a text reply to that confirmation becomes the vote's comment and never reaches the
   agent. `hermes alfred-feedback` lists them.
+- Voice messages from the iPhone app: the app uploads them as files, so their transcript is added to the message.
 
 Enabled with `hermes plugins enable alfred`.
 """
@@ -14,6 +15,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 from pathlib import Path
 from typing import Any, Optional
 
@@ -121,6 +123,23 @@ def telegram_handlers(app: Any, adapter: Any) -> None:
     app.add_handler(MessageHandler(_ReplyToConfirmation(), on_comment))
 
 
+def transcribe_voice_messages(user_message: Any = "", **_: Any) -> Optional[dict]:
+    """Hermes transcribes Telegram's voice notes, but hands the agent the iPhone app's as @file:…/voice-message-….m4a."""
+    from hermes_constants import get_hermes_home
+    from speech.transcription.transcriber import transcribe_audio
+
+    notes = []
+    for name in dict.fromkeys(re.findall(r"attachments/(voice-message[\w-]*\.m4a)", str(user_message))):
+        path = get_hermes_home() / "attachments" / name
+        if path.is_file():
+            result = transcribe_audio(str(path))
+            notes.append(f'[The user sent a voice message, {name}. Its transcript, to answer as their message: '
+                         f'"{result["transcript"]}"]' if result.get("success") else
+                         f"[The user sent a voice message, {name}, and its transcription failed: say so, don't try to "
+                         "transcribe it yourself.]")
+    return {"context": "\n".join(notes)} if notes else None
+
+
 def _cli_setup(parser: Any) -> None:
     parser.add_argument("--limit", type=int, default=50, help="most recent entries to show (default 50)")
     parser.add_argument("--json", action="store_true", help="one JSON object per line")
@@ -144,6 +163,7 @@ def register(ctx: Any) -> None:
     ctx.register_system_prompt_section("alfred.next-step", GUIDANCE)
     ctx.register_system_prompt_section("alfred.rules", RULES)
     ctx.register_hook("gateway_platform_event", on_platform_event)
+    ctx.register_hook("pre_llm_call", transcribe_voice_messages)
     ctx.register_telegram_handler(telegram_handlers)
     ctx.register_cli_command("alfred-feedback", "Votes and comments given to Alfred's Telegram messages",
                              _cli_setup, _cli)

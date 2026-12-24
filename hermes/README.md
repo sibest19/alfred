@@ -1,7 +1,7 @@
 # Hermes
 
 Alfred's agent: [Hermes Agent](https://github.com/NousResearch/hermes-agent), pinned by digest, with the Honcho memory
-provider and a few changes made here (see [`Dockerfile`](Dockerfile)): it starts the CLI directly, so it runs
+provider and two changes made here (see [`Dockerfile`](Dockerfile)): it starts the CLI directly, so it runs
 as any UID on a read-only root (the SSH sandbox backend also needs that UID in `/etc/passwd`: sandbox/README.md) with `HERMES_HOME` (`/opt/data`) as its only writable mount, and it never copies files
 back from a remote terminal backend ([sandbox](../sandbox/README.md)). Run it with an init process. [`check.sh`](check.sh)
 checks the built image offline.
@@ -88,9 +88,9 @@ no message text in the clear and `config.yaml` untouched.
 
 ## Voice messages
 
-Hermes transcribes Telegram's voice notes but hands audio sent from its own apps to the agent as a file. This image
-transcribes both, with the speech-to-text in `config.yaml`; any audio file attached in the apps counts as a voice
-message. To use the [transcriber](../transcriber/README.md):
+Hermes transcribes Telegram's voice notes, but a voice message from its iPhone app reaches the agent as an uploaded
+`voice-message-….m4a` file. [Alfred's plugin](plugin/__init__.py) adds its transcript to the message, with the
+speech-to-text in `config.yaml`; other audio files stay files. To use the [transcriber](../transcriber/README.md):
 
 ```yaml
 stt:
@@ -102,9 +102,8 @@ stt:
     model: gpt-4o-mini-transcribe # any name but whisper-1: Hermes then asks for JSON
 ```
 
-The agent gets the transcript and the path of the recording. A recording that can't be transcribed reaches it as a
-note saying so. [`check.sh`](check.sh) runs [`voice_test.py`](voice_test.py): an app recording through a stand-in
-speech-to-text service.
+If the transcription fails, the agent is told so. [`check.sh`](check.sh) runs [`voice_test.py`](voice_test.py): an app
+voice message through a stand-in speech-to-text service.
 
 ## Model on a ChatGPT plan
 

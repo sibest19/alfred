@@ -1,12 +1,9 @@
-"""A recording sent from the Hermes apps, inside the built image, offline: the agent gets its transcript."""
+"""A voice message sent from the iPhone app, inside the built image, offline: Alfred's plugin adds its transcript."""
 
-import asyncio
-import io
 import json
 import os
 import pathlib
 import threading
-import wave
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 heard = []
@@ -34,34 +31,23 @@ pathlib.Path(os.environ["HERMES_HOME"], "config.yaml").write_text(f"""stt:
   openai: {{base_url: "http://127.0.0.1:{server.server_port}/v1", api_key: x, model: gpt-4o-mini-transcribe}}
 """)
 
-# shortcut: pinned Hermes internals, revisit when upgrading the Hermes image.
-from gateway.config import GatewayConfig, Platform  # noqa: E402
-from gateway.platforms.base import get_image_cache_dir  # noqa: E402
-from gateway.platforms.event import MessageEvent  # noqa: E402
-from gateway.run import GatewayRunner  # noqa: E402
-from gateway.session import SessionSource  # noqa: E402
-from gateway.session_ingress_media import admit_attachments, restore_attachments  # noqa: E402
+from plugins.alfred import transcribe_voice_messages  # noqa: E402
 
-recording = io.BytesIO()
-with wave.open(recording, "wb") as clip:
-    clip.setnchannels(1)
-    clip.setsampwidth(2)
-    clip.setframerate(16000)
-    clip.writeframes(b"\x01\x00" * 16000)
-staged = get_image_cache_dir() / "recording.wav"
-staged.parent.mkdir(parents=True, exist_ok=True)
-staged.write_bytes(recording.getvalue())
-
-runner = GatewayRunner.__new__(GatewayRunner)
-runner.config = GatewayConfig(stt_enabled=True)
-runner.adapters = {}
-runner._model, runner._base_url, runner._has_setup_skill = "m", "", lambda: False
-source = SessionSource(platform=Platform.LOCAL, chat_id="1", chat_type="dm")
-# What the apps' prompt.submit commits, and the turn it becomes
-payload = admit_attachments([{"path": str(staged), "mime": "audio/wav"}])
-event = MessageEvent(text="", source=source, **restore_attachments(payload))
-prompt = asyncio.run(runner._prepare_inbound_message_text(event=event, source=source, history=[]))
-assert "Synthetic spoken request" in prompt, prompt
-assert "transcribe or process it yourself" not in prompt, prompt
-assert len(heard) == 1 and heard[0][0] == "/v1/audio/transcriptions" and b"RIFF" in heard[0][1], [p for p, _ in heard]
+attachments = pathlib.Path(os.environ["HERMES_HOME"], "attachments")
+attachments.mkdir()
+for name in ("voice-message-1A2B-3C4D.m4a", "song.m4a"):
+    (attachments / name).write_bytes(b"\0\0\0\x1cftypM4A synthetic")
+# The text the app sends after uploading the file: its reference, relative or absolute
+for folder in (".hermes/attachments", attachments):
+    added = transcribe_voice_messages(user_message=f"@file:{folder}/voice-message-1A2B-3C4D.m4a\n\nand this")
+    assert added and "Synthetic spoken request" in added["context"], added
+assert len(heard) == 2 and all(p == "/v1/audio/transcriptions" and b"ftypM4A" in b for p, b in heard), heard
+# Other files, missing ones and plain text are left alone
+for text in ("@file:.hermes/attachments/song.m4a", "@file:.hermes/attachments/voice-message-gone.m4a", "hello"):
+    assert transcribe_voice_messages(user_message=text) is None, text
+assert len(heard) == 2, heard
+server.shutdown()
+server.server_close()
+added = transcribe_voice_messages(user_message=f"@file:{attachments}/voice-message-1A2B-3C4D.m4a")
+assert added and "transcription failed" in added["context"], added
 print("ok: app voice message")
