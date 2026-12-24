@@ -59,6 +59,33 @@ are both in the prompt, and runs [`plugin_test.py`](plugin_test.py): votes, chan
 Hermes's own plugin loader, Telegram reaction normalizer and CLI with a stand-in bot, comments kept after a restart, and
 other messages passed on to the agent.
 
+## Phone notifications
+
+The image also carries Nous Research's
+[mobile app connector](https://github.com/NousResearch/hermes-official-plugins/tree/main/hermes-mobile-app-connector),
+at the commit the pinned Hermes release lists in its plugin catalog. Hermes normally downloads it at run time and
+records it in `config.yaml`, which a read-only root and a read-only `config.yaml` don't allow. It does nothing until a
+phone is paired from the Hermes app (Settings, Notifications, Instances, the server, Set up notifications). Then
+finished chats, approvals, questions and scheduled jobs that have something to say reach the phone; Telegram chats are
+left out, since Telegram notifies them itself.
+
+Notifications go through the push relay the app sets. Previews are encrypted with a key shared with the phone; the
+relay sees that something was sent, when, and session ids. The pairing is kept in `plugin-data/` in Hermes's data
+volume.
+
+A job delivered to `inbox,telegram` is both a message in Telegram and an unread chat in the apps, where a reply
+continues it. The connector notifies it by itself: adding `push` to the job's targets would open another chat.
+
+The connector can also read the phone's calendar, health data, contacts and location. To keep it to notifications:
+
+```yaml
+agent:
+  disabled_toolsets: [mobile_device]
+```
+
+[`check.sh`](check.sh) runs [`connector_test.py`](connector_test.py): pairing and a push through a stand-in relay, with
+no message text in the clear and `config.yaml` untouched.
+
 ## Model on a ChatGPT plan
 
 Instead of a pay-per-token API key, the model can run on a ChatGPT plan through Hermes's `openai-codex` provider. The
