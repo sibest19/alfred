@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -26,6 +27,23 @@ class NativePluginTests(unittest.TestCase):
             app.ort.get_ep_devices()
         finally:
             app.ort.unregister_execution_provider_library("openvino_validation")
+
+
+class DecodeTests(unittest.TestCase):
+    def test_m4a_with_its_index_at_the_end(self):
+        # ffmpeg's default .m4a layout, as phones record it
+        with tempfile.TemporaryDirectory() as directory:
+            clip = Path(directory) / "clip.m4a"
+            subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "sine=440:duration=20", "-c:a", "aac",
+                            str(clip)], check=True)
+            audio = clip.read_bytes()
+        self.assertGreater(audio.index(b"moov"), audio.index(b"mdat"))
+        self.assertAlmostEqual(len(app.decode(audio)) / 16000, 20, delta=0.2)
+
+    def test_undecodable_audio_is_an_error(self):
+        with self.assertRaises(app.HTTPException) as error:
+            app.decode(b"not audio")
+        self.assertEqual(error.exception.status_code, 400)
 
 
 class ProviderTests(unittest.TestCase):
