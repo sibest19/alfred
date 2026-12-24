@@ -130,6 +130,9 @@ PY'
 run -e HERMES_HOME=/opt/data -v "$(cd "$(dirname "$0")" && pwd)/plugin_test.py:/check/plugin_test.py:ro" \
   --entrypoint /opt/hermes/.venv/bin/python "$image" /check/plugin_test.py
 echo "ok: alfred feedback"
+# Voice messages (README.md): one sent from the apps reaches the agent as text, through the configured speech-to-text
+run -e HERMES_HOME=/opt/data -v "$(cd "$(dirname "$0")" && pwd)/voice_test.py:/check/voice_test.py:ro" \
+  --entrypoint /opt/hermes/.venv/bin/python "$image" /check/voice_test.py
 # Phone notifications (README.md): the bundled connector pairs and pushes through a stand-in relay, with the preview
 # encrypted and a read-only config.yaml left as it is
 run -e HERMES_HOME=/opt/data -v "$(cd "$(dirname "$0")" && pwd)/connector_test.py:/check/connector_test.py:ro" \

@@ -102,11 +102,16 @@ def cpu_model():
 def decode(audio: bytes) -> np.ndarray:
     """Any input format to 16 kHz mono float32 via ffmpeg."""
     try:
-        out = subprocess.run(
-            ["ffmpeg", "-nostdin", "-loglevel", "error", "-i", "pipe:0", "-t", str(MAX_SECONDS),
-             "-ac", "1", "-ar", "16000", "-f", "f32le", "pipe:1"],
-            input=audio, capture_output=True, check=True, timeout=120,
-        ).stdout
+        # A file, not a pipe: phones write an .m4a's index at its end, and ffmpeg, unable to seek back in a pipe,
+        # decodes such a recording to nothing and still exits 0.
+        with tempfile.NamedTemporaryFile() as source:
+            source.write(audio)
+            source.flush()
+            out = subprocess.run(
+                ["ffmpeg", "-nostdin", "-loglevel", "error", "-i", source.name, "-t", str(MAX_SECONDS),
+                 "-ac", "1", "-ar", "16000", "-f", "f32le", "pipe:1"],
+                capture_output=True, check=True, timeout=120,
+            ).stdout
     except subprocess.CalledProcessError as err:
         raise HTTPException(400, f"cannot decode audio: {err.stderr.decode(errors='replace')[:300]}") from err
     return np.frombuffer(out, dtype=np.float32)
