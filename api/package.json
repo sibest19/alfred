@@ -14,7 +14,7 @@
     "@alfred/db": "workspace:0.4.0",
     "ical.js": "2.2.1",
     "imapflow": "2.15.1",
-    "mailparser": "3.15.7",
+    "mailparser": "3.15.9",
     "nodemailer": "10.6.11",
     "pino": "10.4.0",
     "postgres": "4.3.0",
