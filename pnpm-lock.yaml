@@ -216,8 +216,8 @@ importers:
         specifier: 4.3.0
         version: 4.3.0
       tsdav:
-        specifier: 2.5.2
-        version: 2.5.2
+        specifier: 2.5.3
+        version: 2.5.3
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -780,8 +780,8 @@ packages:
     resolution: {integrity: sha512-QXqwfEl9ddlGBaRFXIvNKK6OhipSiLXuRuLJX5DErz0o0Q0rYxulWLdFryTkV5PkdZct5iMInwYEGe/eR++1AA==}
     hasBin: true
 
-  tsdav@2.5.2:
-    resolution: {integrity: sha512-18OxysIOhmErQ1FdJWMWrclHATKatPhmUdVKlBFB8uPRS/UAHwDQYdq2WXb/Loz5xi6Ojpiirh1da+OXqAuqUg==}
+  tsdav@2.5.3:
+    resolution: {integrity: sha512-xIdJNPG990OJg9XpFV8fQNueaMJBwBhBCk0WxEGhV3CXHPlVUPfjD2NGuVO+5ms8YURcmKzmULUBDP+hqd5A8A==}
     engines: {node: '>=18'}
 
   tslib@2.9.1:
@@ -1283,7 +1283,7 @@ snapshots:
 
   tlds@1.261.0: {}
 
-  tsdav@2.5.2:
+  tsdav@2.5.3:
     dependencies:
       debug: 4.4.3
       xml-js: 1.6.11
