@@ -213,8 +213,8 @@ importers:
         specifier: 10.4.0
         version: 10.4.0
       postgres:
-        specifier: 4.3.0
-        version: 4.3.0
+        specifier: 4.4.0
+        version: 4.4.0
       tsdav:
         specifier: 2.5.3
         version: 2.5.3
@@ -232,8 +232,8 @@ importers:
   db:
     dependencies:
       postgres:
-        specifier: 4.3.0
-        version: 4.3.0
+        specifier: 4.4.0
+        version: 4.4.0
 
   ingest:
     dependencies:
@@ -654,8 +654,8 @@ packages:
     resolution: {integrity: sha512-8OEwKp5juEvb/MjpIc4hjqfgCNysrS94RIOMXYvpYCdm/jglrKEiAYmiumbmGhCvs+IcInsphYDFwqrjr7398w==}
     hasBin: true
 
-  postgres@4.3.0:
-    resolution: {integrity: sha512-szNqTXEd4J7oYteLv420B2uDz1dVciUuS15aLjiJUdLma3vRpgxXJgX6cbYiAK8BfLmSwhhdnqe8xgC5Dsuy2w==}
+  postgres@4.4.0:
+    resolution: {integrity: sha512-OR7jbRWqjJO0XIKDPkNF7la2bG0ANYGYsrdOsU/CuaPmU+ACp8KsUrlrRlXA6BghcImnLswCI3NZABcdguKs6w==}
     engines: {node: '>=18'}
 
   process-warning@5.1.1:
@@ -1104,7 +1104,7 @@ snapshots:
       sonic-boom: 4.2.1
       thread-stream: 3.2.0
 
-  postgres@4.3.0: {}
+  postgres@4.4.0: {}
 
   process-warning@5.1.1: {}
 
