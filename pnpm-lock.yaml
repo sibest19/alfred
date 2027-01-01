@@ -204,8 +204,8 @@ importers:
         specifier: 2.15.3
         version: 2.15.3
       mailparser:
-        specifier: 3.15.16
-        version: 3.15.16
+        specifier: 3.15.17
+        version: 3.15.17
       nodemailer:
         specifier: 10.6.11
         version: 10.6.11
@@ -497,10 +497,6 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@zone-eu/mailsplit@5.4.33':
-    resolution: {integrity: sha512-KG45rlPJ35syyKl7mnCEKIkdiKE5+zc5T64zj1DY5zOPO/3cCPn+wWU8k8xopAJoB/n6B7w/CH4m6TmtJ3rgPQ==}
-    engines: {node: '>=20.0.0'}
-
   '@zone-eu/mailsplit@5.4.34':
     resolution: {integrity: sha512-wyP9R3qnHsQP2IigMyubFXy6LP7LGtCUYK4fEK+lB0pScDIDltxuxwOYOHFdSGshSxfgbBn6SvrrqSPZCFpJWw==}
     engines: {node: '>=20.0.0'}
@@ -577,10 +573,6 @@ packages:
   ical.js@2.2.1:
     resolution: {integrity: sha512-yK/UlPbEs316igb/tjRgbFA8ZV75rCsBJp/hWOatpyaPNlgw0dGDmU+FoicOcwX4xXkeXOkYiOmCqNPFpNPkQg==}
 
-  iconv-lite@0.7.3:
-    resolution: {integrity: sha512-IKXpvIzjnC9XTAUbVBcMfGS0EPaIXtW6v+zr+RRp+hqULEpo0owZax6wyRwPOJbWbzjYspQwusTsfVr0ifh4uQ==}
-    engines: {node: '>=0.10.0'}
-
   iconv-lite@0.7.4:
     resolution: {integrity: sha512-JIWRI772uq3lLY2dGXobofJrNapseScFiTWtnDpC4PP+QnoFjP6AFx0xgTofV5NWnK8U3ZxapTj7HV6jOumurA==}
     engines: {node: '>=0.10.0'}
@@ -600,10 +592,6 @@ packages:
     resolution: {integrity: sha512-Nyh3H90B3gRtrcxIe56Ayy7635J0jmh6AbxbQgQae8wrSPQMH5wFqJChiMTB13yKG512L3YspbA5DzumhFTITA==}
     engines: {node: '>=20.0.0'}
 
-  libmime@5.6.5:
-    resolution: {integrity: sha512-2mbKYlwUP2mWys7kUE0MBHNdOndOe++8TIdmGXtt/hMYWSgbjHkSIXyC4jCpVSc/sAox3GSxWn1dSmyiQimLNA==}
-    engines: {node: '>=20.0.0'}
-
   libmime@5.6.6:
     resolution: {integrity: sha512-Ff+OiqqiwjIsiNCr+yWTVT7s4TW48aWXfWS7oVZ348sj4bG389FX1G0sy2s5f8pkuYpDHYwrKCxeLKGWRJS8ow==}
     engines: {node: '>=20.0.0'}
@@ -616,8 +604,8 @@ packages:
     resolution: {integrity: sha512-2IIW9BfGmvPvFU3nOisec2x4WU4HKkJzgceXQMGQ6OH3qBiv1vITOCTii0AAK6gEeFDrtTXPFLiNjSzdmaHB6w==}
     engines: {node: '>=20.0.0'}
 
-  linkify-it@6.1.2:
-    resolution: {integrity: sha512-cSnsAHdN6l53Dnq8OWZhivjOtShE/c39QDt891RYmA8KLN9Wt8szHE63V8Z7b2tTADnFnp5/i/Y07DHRzEUnTQ==}
+  linkify-it@6.1.3:
+    resolution: {integrity: sha512-yHcxDqYLKH1zUtGzqWti7aIGCwT5urnngD8wAiVsy8MV/xNobpxs9hHORUta9rG8+H9XZzszA8hs9rOlGNGeCA==}
 
   long@5.3.2:
     resolution: {integrity: sha512-mNAgZ1GmyNhD7AuqnTG3/VQ26o760+ZYBPKjPvugO8+nLbYfX6TVpJPseBvopbdY+qpZ/lKUnmEc1LeZYS3QAA==}
@@ -626,8 +614,8 @@ packages:
     resolution: {integrity: sha512-YkzBl7mf6lJnQyG73hQg/cP4ScPVne3glI5MWlBRdHawpugolNHSQE6hQQ98JhSLldiMpC0JC38DUgZsKqXrDQ==}
     engines: {node: 20 || >=22}
 
-  mailparser@3.15.16:
-    resolution: {integrity: sha512-Lfi45oOnfGxCZNHS6zUg5Pi29UOn5PyOGKlaCKHCDKTD/KpmwWlwcmD7KlvRbwu6UQs1dBe25SYbMT/i3FQgIA==}
+  mailparser@3.15.17:
+    resolution: {integrity: sha512-KUhAjUOYYiKPmU/TQFLf1qmDesC9l36y2IjhQiGqfrZ3nx1UhYqUNn6RSjVzKMd4R/atsGquP2MjluDUAggqVA==}
     engines: {node: '>=20.0.0'}
 
   ms@2.1.3:
@@ -867,7 +855,7 @@ snapshots:
 
   '@types/mailparser@3.10.0':
     dependencies:
-      mailparser: 3.15.16
+      mailparser: 3.15.17
 
   '@types/node@26.6.12':
     dependencies:
@@ -942,12 +930,6 @@ snapshots:
   '@typescript/typescript-win32-x64@7.1.2':
     optional: true
 
-  '@zone-eu/mailsplit@5.4.33':
-    dependencies:
-      libbase64: 1.4.1
-      libmime: 5.6.5
-      libqp: 3.0.2
-
   '@zone-eu/mailsplit@5.4.34':
     dependencies:
       libbase64: 1.4.1
@@ -1008,10 +990,6 @@ snapshots:
 
   ical.js@2.2.1: {}
 
-  iconv-lite@0.7.3:
-    dependencies:
-      safer-buffer: 2.1.2
-
   iconv-lite@0.7.4:
     dependencies:
       safer-buffer: 2.1.2
@@ -1035,13 +1013,6 @@ snapshots:
 
   libbase64@1.4.1: {}
 
-  libmime@5.6.5:
-    dependencies:
-      encoding-japanese: 2.5.0
-      iconv-lite: 0.7.3
-      libbase64: 1.4.1
-      libqp: 3.0.2
-
   libmime@5.6.6:
     dependencies:
       encoding-japanese: 2.5.0
@@ -1055,7 +1026,7 @@ snapshots:
     dependencies:
       baileys-core: 0.6.1
 
-  linkify-it@6.1.2:
+  linkify-it@6.1.3:
     dependencies:
       uc.micro: 3.0.0
 
@@ -1063,12 +1034,12 @@ snapshots:
 
   lru-cache@11.6.0: {}
 
-  mailparser@3.15.16:
+  mailparser@3.15.17:
     dependencies:
-      '@zone-eu/mailsplit': 5.4.33
+      '@zone-eu/mailsplit': 5.4.34
       he: 1.2.0
-      libmime: 5.6.5
-      linkify-it: 6.1.2
+      libmime: 5.6.6
+      linkify-it: 6.1.3
       nodemailer: 11.4.1
       punycode.js: 2.3.1
       tlds: 1.261.0
