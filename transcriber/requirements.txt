@@ -4,6 +4,6 @@ onnxruntime==1.32.0
 # Bundles OpenVINO and TBB native libraries; Intel GPU drivers come from the image.
 onnxruntime-ep-openvino==1.9.0
 huggingface-hub==2.8.0
-fastapi==0.170.1
+fastapi==0.170.3
 uvicorn==0.58.0
 python-multipart==0.0.37
